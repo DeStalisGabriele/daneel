@@ -136,7 +136,7 @@ def main():
               c.append(nome); r.appendChild(c); }); g.appendChild(r); };
           riga(['calmo', 'ascolta', 'pensa', 'parla', 'felice', 'dorme', 'confuso'].map(u => [u, {}, u]));
           riga([['Daneel', {}], ['Calendario', {figura: 'calendario'}], ['Postino', {figura: 'postino'}],
-                ['Nutrizionista', {figura: 'nutrizionista'}], ['Coach', {figura: 'coach'}], ['Medico', {figura: 'medico'}], ['Amanuense', {figura: 'amanuense'}]]);
+                ['Nutrizionista', {figura: 'nutrizionista'}], ['Coach', {figura: 'coach'}], ['Medico', {figura: 'medico'}], ['Viaggiatore', {figura: 'viaggiatore'}], ['Amanuense', {figura: 'amanuense'}]]);
           document.body.appendChild(g);
         }""")
         pg.wait_for_timeout(1200)

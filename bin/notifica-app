@@ -1,6 +1,6 @@
 #!/bin/bash
 # Manda una notifica all'app Daneel sull'iPhone (Web Push). Uso: notifica-app "testo" [agente] [titolo]
-# agente: daneel (predefinito), calendario, postino, nutrizionista, amanuense. Stampa quante notifiche sono partite.
+# agente: daneel (predefinito), calendario, postino, nutrizionista, amanuense, coach, medico, viaggiatore. Stampa quante notifiche sono partite.
 [ -z "$1" ] && { echo "uso: notifica-app \"testo\" [agente] [titolo]" >&2; exit 2; }
 exec python3 - "$@" <<'PY'
 import json, sys, urllib.request

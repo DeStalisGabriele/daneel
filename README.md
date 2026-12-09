@@ -39,7 +39,7 @@ Claude Code already does everything a personal assistant needs: tools, memory fi
 - Turns run in the background: close the app mid-answer and the reply is still there when you come back.
 - **Message queue:** keep writing while Daneel is answering; new messages (and scheduled jobs) wait their turn. Tap a queued message to cancel it.
 - **Plan limits handled for you:** if Claude Code reports that the plan's usage limit is reached, the message goes back to the front of the queue and Daneel pauses until the reset time, then picks up where it left off and notifies you.
-- **Subagents** from a picker next to the input box (Calendar, Mailman, Nutritionist, Coach, Scribe…): the message is routed to that subagent inside the same conversation.
+- **Subagents** from a picker next to the input box (Calendar, Mailman, Nutritionist, Coach, Doctor, Traveller, Scribe…): the message is routed to that subagent inside the same conversation.
 - **Push notifications** (Web Push with VAPID): scheduled jobs and long tasks write into the chat and ping your phone. The first line of the reply becomes the notification title.
 
 <p align="center"><img src="docs/screenshots/2-subagenti.png" width="260" alt="Subagent picker"></p>
@@ -76,7 +76,10 @@ Tap a ring to see exactly how the number was calculated. A *signals* check count
 **Sick days.** The Health tab has an *Illness* card: log one or more days with symptoms, fever, severity and a note (stored in the `malattia` collection, one document per day), and see that day's HRV, resting heart rate, respiration, wrist temperature, sleep and steps next to your own average. Sick days are left out of the baselines, so an illness doesn't drag your "normal" down for weeks, and the Strain ring shows a rest day instead of a target. Just numbers: no diagnosis, no advice.
 
 ### A health assistant that is not a doctor
-A `medico` subagent (also personal, not in the repo) follows symptoms and sick days: it reads the `malattia` collection, Apple Health numbers and the coach's notes, asks at most three questions, spots red-flag signs, says when to see a real doctor, and relies only on peer-reviewed science and clinical guidelines. No diagnoses, no prescriptions. It has its own mascot in the agent menu.
+A `medico` subagent ([`agents/medico.md`](agents/medico.md), written in Italian: adapt it to you) follows symptoms and sick days: it reads the `malattia` collection, Apple Health numbers and the coach's notes, asks at most three questions, spots red-flag signs, says when to see a real doctor, and relies only on peer-reviewed science and clinical guidelines. No diagnoses, no prescriptions. It has its own mascot in the agent menu.
+
+### A travel agent that never books
+A `viaggiatore` subagent ([`agents/viaggiatore.md`](agents/viaggiatore.md)) plans trips from scratch: best month (historical weather, flight prices by date, crowds, what travellers say), flights and stays compared across several sites, experiences in three price tiers, a day-by-day itinerary and a budget with a 10% margin. It cites the source and the reading time of every price, asks one question at a time, and **never books or pays**. It needs the weather, flight, stay and Reddit MCP servers you choose to connect. Its mascot wears a compass and a teal route-line headband.
 
 ### Exam study planner
 For every exam, [`studio.py`](server/studio.py) works out when to start studying and how to split the time — again with no model call:

@@ -76,6 +76,17 @@
       el("rect", {x: 98, y: 45, width: 4, height: 14, fill: "#ff453a", "clip-path": clipTesta}, sopra);
       return fascia;
     }},
+    viaggiatore: {occhi: "#5eead4", disegna({dietro, el, clipTesta, sopra}) {   // bussola al posto dell'antenna e fascia turchese con la rotta tratteggiata
+      const bussola = el("g", {}, dietro);
+      el("line", {x1: 100, y1: 42, x2: 100, y2: 32, stroke: "#b9c2d3", "stroke-width": 4, "stroke-linecap": "round"}, bussola);
+      el("circle", {cx: 100, cy: 20, r: 14, fill: "#f4f7fb", stroke: "#2bb6a8", "stroke-width": 3.5}, bussola);
+      el("path", {d: "M100 8 L105 20 L100 32 L95 20 Z", fill: "#e5e9f2"}, bussola);
+      el("path", {d: "M100 8 L105 20 L95 20 Z", fill: "#ff453a"}, bussola);
+      el("circle", {cx: 100, cy: 20, r: 2, fill: "#2b3350"}, bussola);
+      const fascia = el("rect", {x: 32, y: 44, width: 136, height: 16, fill: "#2bb6a8", "clip-path": clipTesta}, sopra);
+      el("line", {x1: 40, y1: 52, x2: 160, y2: 52, stroke: "#ffffff", "stroke-width": 2.5, "stroke-dasharray": "7 5", opacity: ".9", "clip-path": clipTesta}, sopra);
+      return fascia;
+    }},
     amanuense: {occhi: "#f4c86a", disegna({dietro, el}) {              // piuma d'oca infilata in testa
       const piuma = el("g", {}, dietro);
       el("path", {d: "M116 48 Q100 18 70 0 Q108 6 124 44 Z", fill: "#f1d38a"}, piuma);
