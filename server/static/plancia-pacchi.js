@@ -69,6 +69,11 @@
   .pc-ultimo span:last-child{color:var(--muted);white-space:nowrap}
   .pc-titolo{font-size:var(--t-foot);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:6px 4px 0}
   .pc-consegnati .pc-pacco{opacity:.72}
+  .pc-piu{border:0;border-radius:12px;background:var(--surface);color:var(--accent);font-weight:600;font-size:var(--t-foot);padding:11px;cursor:pointer}
+  .pc-spec{display:grid;gap:8px}
+  .pc-spec div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:var(--t-foot)}
+  .pc-spec span{color:var(--muted)}
+  .pc-spec b{font-weight:600;overflow-wrap:anywhere}
   .pc-vuoto{font-size:var(--t-foot);color:var(--muted);text-align:center;padding:18px 8px}
   .pc-velo{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:grid;align-items:end}
   .pc-foglio{box-sizing:border-box;background:var(--bg);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + var(--basso,env(safe-area-inset-bottom,0px)));display:grid;gap:14px;max-height:90dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
@@ -108,6 +113,7 @@
 
   // ---------- lista ----------
   let pacchi = [];
+  let storicoAperto = false;
   const ultimo = (p) => (p.eventi && p.eventi.length) ? p.eventi[p.eventi.length - 1] : null;
   function scheda(p) {
     const f = fase(p), u = ultimo(p);
@@ -119,6 +125,7 @@
         <div class="pc-fase">${esc(f.testo)}</div></div>
       <div class="pc-passi">${passi}</div>
       <div class="pc-passi-et">${PASSI.map((t) => `<span>${t}</span>`).join("")}</div>
+      ${p.stima && p.fase !== "consegnato" ? `<div class="pc-ultimo"><span>🕒 ${esc(p.stima)}</span><span></span></div>` : ""}
       ${u ? `<div class="pc-ultimo"><span>${esc(u.cosa)}${u.dove ? " · " + esc(u.dove) : ""}</span><span>${esc(quando(u.quando))}</span></div>`
           : `<div class="pc-ultimo"><span>${esc(p.errore || "Nessun movimento per ora")}</span><span></span></div>`}
     </button>`;
@@ -129,11 +136,14 @@
     const fatti = pacchi.filter((p) => p.fase === "consegnato").sort((a, b) => (b.consegnato || "").localeCompare(a.consegnato || ""));
     document.getElementById("pcAttivi").innerHTML = attivi.length ? attivi.map(scheda).join("")
       : `<div class="pc-vuoto">${IC("box",28)}<br>Nessun pacco in arrivo.<br>Scrivi un codice qui sopra, oppure lo aggiunge Daneel quando lo trova nelle mail.</div>`;
-    document.getElementById("pcFatti").innerHTML = fatti.length ? `<div class="pc-titolo">Consegnati</div>` + fatti.map(scheda).join("") : "";
+    const mostra = storicoAperto ? fatti : fatti.slice(0, 5);
+    document.getElementById("pcFatti").innerHTML = fatti.length ? `<div class="pc-titolo">Storico · ${fatti.length} consegnati</div>` + mostra.map(scheda).join("")
+      + (fatti.length > 5 ? `<button class="pc-piu" type="button">${storicoAperto ? "Mostra meno" : "Mostra tutto lo storico (" + fatti.length + ")"}</button>` : "") : "";
     const aperto = document.querySelector(".pc-velo");
     if (aperto) { const p = pacchi.find((x) => x.codice === aperto.dataset.codice); if (p) apri(p); }
   }
   sezione.addEventListener("click", (e) => {
+    if (e.target.closest(".pc-piu")) { storicoAperto = !storicoAperto; disegna(); return; }
     const b = e.target.closest(".pc-pacco"); if (!b) return;
     const p = pacchi.find((x) => x.codice === b.dataset.codice); if (p) apri(p);
   });
@@ -158,6 +168,15 @@
     vai.disabled = false;
   });
 
+  // ---------- specifiche ----------
+  function specifiche(p) {
+    const righe = [["Arrivo previsto", p.fase === "consegnato" ? "" : p.stima], ["Dove si trova", p.fase === "consegnato" ? "" : p.posizione],
+      ["Consegnato", p.fase === "consegnato" ? quando(p.consegnato) : ""], ["Corriere", p.consegna_con || p.corriere],
+      ["N° spedizione", p.spedizione_id], ["Consegna a", p.destinazione], ["Ordine", p.ordine],
+      ["Ordinato il", p.data_ordine]].filter((r) => r[1]);
+    return righe.length ? `<div class="card pc-spec">${righe.map((r) => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}</div>` : "";
+  }
+
   // ---------- timeline ----------
   function apri(p) {
     const f = fase(p);
@@ -178,6 +197,7 @@
       <div class="card"><div class="pc-stato" style="color:${f.colore}">${IC(f.emoji,18)} ${esc(f.testo)}</div>
         <div class="pc-passi">${PASSI.map((_, i) => `<i class="${i <= f.passo ? "si" : ""}"></i>`).join("")}</div>
         <div class="pc-passi-et">${PASSI.map((t) => `<span>${t}</span>`).join("")}</div></div>
+      ${specifiche(p)}
       <div class="card"><ol class="pc-tl">${lista}</ol>
         <span style="font-size:var(--t-cap);color:var(--muted)">${p.controllato ? "Controllato " + esc(quando(p.controllato)).toLowerCase() : ""}</span></div>
       ${(p.eventi || []).length ? "" : `<form class="pc-cap"><input placeholder="CAP di destinazione" inputmode="numeric" maxlength="10" value="${esc(p.cap || "")}"><button type="submit">Salva</button></form>`}

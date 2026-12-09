@@ -3,15 +3,16 @@
 Da dove arrivano i dati (scelta di Gabriele, 2026-11-02: prima i corrieri gratis, poi Ship24):
 - Poste Italiane e SDA: il servizio pubblico di poste.it (DQ-REST), gratis e senza chiave;
 - InPost: l'API pubblica ShipX di InPost Italia, gratis e senza chiave (codici di 24 cifre);
-- Amazon (facoltativo): se l'account è collegato con la libreria amazon-orders, gli ordini in arrivo si aggiungono da
-  soli e lo stato (tradotto in italiano) arriva da Amazon, senza consumare la quota di Ship24;
+- Amazon (facoltativo): se l'account è collegato (sessione in ~/.config/daneel-app/amazon-state.json), un browser
+  del server legge la pagina «I tuoi ordini» di amazon.it ogni 3 minuti: i pacchi si aggiungono da soli e lo stato
+  (già in italiano) arriva da Amazon, senza consumare la quota di Ship24;
 - tutti gli altri (DHL, GLS, BRT, UPS, Mondial Relay… e i codici TBA di Amazon): Ship24, con la chiave in
   ~/.config/daneel-app/ship24 (piano gratuito: 10 pacchi al mese). /trackers/track è idempotente: un pacco consuma
   la quota una volta sola.
 
 I pacchi stanno nella Plancia (collezione "pacchi", un documento per codice), così la pagina si aggiorna in diretta e
-finiscono nel backup notturno. Un controllo ogni ora aggiorna quelli in viaggio e manda una notifica quando cambia la
-fase (in viaggio, in consegna, da ritirare, consegnato, problema). I consegnati spariscono da soli dopo 14 giorni.
+finiscono nel backup notturno. Amazon si rilegge ogni 3 minuti, i corrieri ogni 15: a ogni cambiamento (fase o nuovo
+movimento) parte una notifica. I consegnati restano nello storico (non spariscono più).
 Niente modelli: solo richieste ai corrieri."""
 
 import asyncio
@@ -19,6 +20,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import threading
 import time
 import urllib.error
@@ -37,7 +39,7 @@ COL = "pacchi"
 CHIAVE_SHIP24 = Path(os.environ.get("DANEEL_CONFIG", Path.home() / ".config/daneel-app")) / "ship24"
 UA = "Mozilla/5.0 (DaneelApp; https://github.com/DeStalisGabriele/daneel)"
 ROMA = ZoneInfo("Europe/Rome")
-OGNI = 3600            # controllo dei pacchi in viaggio, in secondi
+OGNI = 900             # controllo dei pacchi in viaggio (corrieri), in secondi
 TIENI_CONSEGNATI = 14  # giorni dopo la consegna in cui il pacco resta nella lista
 _controlla = None
 _notifica = None
@@ -171,13 +173,18 @@ def _ship24(codice: str, cap: str | None = None) -> dict | None:
 
 
 # ---------- Amazon (facoltativo: serve un account collegato) ----------
-# Con la libreria amazon-orders (pip install "amazon-orders[browser]") e un accesso fatto una volta con
-# `amazon-orders --domain amazon.it login --browser` (la password non passa mai di qui), la scheda legge gli ordini
-# dell'account: i pacchi Amazon si aggiungono da soli e lo stato arriva da Amazon, senza usare la quota di Ship24.
-# Senza libreria o senza accesso questa parte non fa nulla. Amazon la mostra in inglese: qui si traduce.
+# La sessione l'ha creata Gabriele accedendo a mano da una finestra del browser sul PC (la password non passa mai di
+# qui) e salvata in ~/.config/daneel-app/amazon-state.json. `amazon_leggi.py` (Playwright headless, venv di Hevy) apre
+# «I tuoi ordini» di amazon.it e stampa gli ordini con lo stato in italiano; la sessione si rinnova a ogni lettura.
+# Se Amazon la fa scadere basta rifare l'accesso sul PC e ricopiare il file. Senza file questa parte non fa nulla.
 
 AMAZON_DOMINIO = os.environ.get("DANEEL_AMAZON_DOMINIO", "amazon.it")
-AMAZON_CACHE = 600     # secondi in cui gli ordini letti restano validi (un solo giro per tutti i pacchi)
+AMAZON_CACHE = 100     # secondi in cui gli ordini letti restano validi (un solo giro per tutti i pacchi)
+AMAZON_OGNI = 180      # ogni quanti secondi si rilegge Amazon (notifica a ogni cambiamento)
+AMAZON_STATO = Path(os.environ.get("DANEEL_CONFIG", Path.home() / ".config/daneel-app")) / "amazon-state.json"
+AMAZON_PY = Path.home() / "opt/hevy-venv/bin/python"
+AMAZON_SCRIPT = Path(__file__).with_name("amazon_leggi.py")
+MESI_IT = {m: i + 1 for i, m in enumerate("gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split())}
 COL_TOLTI = "pacchi_tolti"  # i pacchi Amazon tolti a mano: l'importazione automatica non li rimette
 _amazon_cache: dict = {"quando": 0.0, "pacchi": {}}
 _amazon_blocco = threading.Lock()
@@ -206,11 +213,47 @@ def _it_quando(resto: str) -> str:
     return ("il " + r) if re.match(r"\d", r) else r
 
 
+def _amazon_italiano(t: str) -> tuple[str, str] | None:
+    """Gli stati come li scrive amazon.it in italiano («In arrivo domani», «Consegnato 22 novembre»…)."""
+    c = t.lower()
+    if c.startswith(("consegnato", "ritirato", "ritirata")):
+        return "consegnato", t
+    if c.startswith(("in consegna", "consegna oggi", "in arrivo oggi", "arriva oggi", "arriverà oggi")):
+        return "consegna", "In consegna oggi"
+    if "pronto per il ritiro" in c or "da ritirare" in c or "pronto per essere ritirato" in c or "disponibile per il ritiro" in c:
+        return "ritiro", t
+    if "tentativo" in c or "non riuscit" in c:
+        return "mancata", t
+    if c.startswith(("reso", "rimborsat", "annullat", "restituit", "problema")):
+        return "problema", t
+    if c.startswith(("in preparazione", "in elaborazione", "ordine effettuato", "ordine ricevuto", "non ancora spedito")):
+        return "attesa", "Il venditore sta preparando il pacco"
+    if c.startswith(("in arrivo", "arriverà", "arrivo previsto", "consegna prevista", "spedito", "in transito",
+                     "in viaggio", "in ritardo")):
+        return "viaggio", t
+    return None
+
+
+def _data_consegna(stato: str, data_ordine: str) -> str | None:
+    """«Consegnato 22 novembre» + «21 novembre 2026» → '2026-11-22T12:00+01:00' (per l'ordine nello storico)."""
+    m = re.search(r"(\d{1,2}) ([a-zà-ù]+)", (stato or "").lower())
+    y = re.search(r"(\d{4})", data_ordine or "")
+    if m and y and m.group(2) in MESI_IT:
+        anno, mese = int(y.group(1)), MESI_IT[m.group(2)]
+        if mese < 3 and "dicembre" in (data_ordine or "").lower():
+            anno += 1
+        return f"{anno}-{mese:02d}-{int(m.group(1)):02d}T12:00+01:00"
+    return None
+
+
 def _amazon_traduci(testo: str) -> tuple[str, str]:
     """Lo stato che Amazon scrive sulla spedizione (inglese) → (fase, testo in italiano). Lo stato non riconosciuto
     resta com'è, "in viaggio", con le date già in italiano."""
     t = " ".join((testo or "").split())
     c = t.lower()
+    it = _amazon_italiano(t)
+    if it:
+        return it
 
     def dopo(*prefissi):
         for p in prefissi:
@@ -252,89 +295,83 @@ def _amazon_traduci(testo: str) -> tuple[str, str]:
     return "viaggio", re.sub(r"\s+", " ", t) or "In viaggio"
 
 
-class _SenzaDomande:
-    """Sul server nessuno può rispondere a un codice o a una domanda di Amazon: meglio un errore subito."""
-
-    def echo(self, msg, **kw):
-        log.info("amazon: %s", msg)
-
-    def prompt(self, msg, type=None, **kw):
-        raise RuntimeError("Amazon chiede un'altra verifica: rifai l'accesso con `amazon-orders login --browser`")
-
-
-def _amazon_sessione():
-    """Un AmazonOrders con la sessione già salvata. Solleva HTTPException(424) se la libreria o l'accesso mancano."""
-    try:
-        from amazonorders.conf import AmazonOrdersConfig
-        from amazonorders.orders import AmazonOrders
-        from amazonorders.session import AmazonSession
-    except ImportError:
-        raise HTTPException(424, "Per gli ordini Amazon serve la libreria amazon-orders")
-    conf = AmazonOrdersConfig(data={"domain": AMAZON_DOMINIO})
-    if not Path(conf.cookie_jar_path).exists():
-        raise HTTPException(424, "Account Amazon non collegato: serve `amazon-orders login --browser`")
-    sessione = AmazonSession(config=conf, io=_SenzaDomande())
-    try:
-        sessione.login()
-    except Exception as ex:  # noqa: BLE001
-        log.warning("amazon: accesso non riuscito: %s", str(ex)[:200])
-        raise HTTPException(424, "Sessione Amazon scaduta: rifai l'accesso con `amazon-orders login --browser`")
-    return AmazonOrders(sessione)
-
-
 def _amazon_attivo() -> bool:
-    try:
-        from amazonorders.conf import AmazonOrdersConfig
-        return Path(AmazonOrdersConfig(data={"domain": AMAZON_DOMINIO}).cookie_jar_path).exists()
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _amazon_spedizioni(ordine) -> dict:
-    """Le spedizioni di un ordine come pacchi: {codice: {...}}. Un ordine con più spedizioni ha un suffisso A, B…"""
-    cifre = re.sub(r"\D", "", ordine.order_number or "")
-    out = {}
-    spedizioni = [s for s in (ordine.shipments or []) if s.delivery_status]
-    for i, s in enumerate(spedizioni):
-        codice = "AMZ" + cifre + (chr(65 + i) if len(spedizioni) > 1 else "")
-        articoli = [a.title for a in (s.items or []) if a.title] or [a.title for a in (ordine.items or []) if a.title]
-        out[codice] = {"ordine": ordine.order_number, "spedizione": s.shipment_id, "stato": s.delivery_status,
-                       "nome": (articoli[0] if articoli else "Ordine Amazon")[:60]}
-    return out
+    return AMAZON_STATO.exists() and AMAZON_PY.exists() and AMAZON_SCRIPT.exists()
 
 
 def _amazon_leggi(forza: bool = False) -> dict:
-    """Gli ordini degli ultimi 30 giorni, in cache per qualche minuto (un giro solo per tutti i pacchi Amazon)."""
+    """Gli ordini della prima pagina di «I tuoi ordini», in cache per poco (un solo giro per tutti i pacchi Amazon).
+    Un ordine = un pacco, codice AMZ + numero d'ordine."""
     with _amazon_blocco:
         if not forza and time.time() - _amazon_cache["quando"] < AMAZON_CACHE:
             return _amazon_cache["pacchi"]
-        ordini = _amazon_sessione().get_orders(time_filter="last30", full_details=True)
+        if not _amazon_attivo():
+            raise HTTPException(424, "Account Amazon non collegato")
+        try:
+            r = subprocess.run([str(AMAZON_PY), str(AMAZON_SCRIPT)], capture_output=True, text=True, timeout=150)
+        except subprocess.TimeoutExpired:
+            raise HTTPException(424, "Amazon non ha risposto in tempo")
+        try:
+            dati = json.loads(r.stdout or "{}")
+        except ValueError:
+            dati = {}
+        if r.returncode != 0 or "ordini" not in dati:
+            motivo = dati.get("errore") or (r.stderr or "errore sconosciuto").strip().splitlines()[-1][:200]
+            log.warning("amazon: %s", motivo)
+            raise HTTPException(424, motivo)
         pacchi = {}
-        for o in ordini:
-            if not getattr(o, "cancelled", False):
-                pacchi.update(_amazon_spedizioni(o))
+        for o in dati["ordini"]:
+            codice = "AMZ" + re.sub(r"\D", "", o["ordine"])
+            pacchi[codice] = {"ordine": o["ordine"], "spedizione": None, "stato": o["stato"], "nome": o["nome"],
+                              "data": o.get("data", ""), "destinazione": o.get("destinazione", ""),
+                              "dettaglio": o.get("dettaglio")}
         _amazon_cache.update(quando=time.time(), pacchi=pacchi)
         return pacchi
 
 
+def _eventi_amazon(det: dict, fase_finale: str) -> list[dict]:
+    """Gli aggiornamenti della pagina «Traccia il pacco» (dal più recente) → eventi in ordine cronologico."""
+    adesso = datetime.now(ROMA)
+    out = []
+    for e in det.get("eventi") or []:
+        m = re.search(r"(\d{1,2}) ([a-zà-ù]+)", (e.get("giorno") or "").lower())
+        quando = adesso.isoformat(timespec="minutes")
+        if m and m.group(2) in MESI_IT:
+            mese = MESI_IT[m.group(2)]
+            anno = adesso.year - (1 if mese > adesso.month + 1 else 0)
+            ora = re.match(r"(\d{1,2}):(\d{2})", e.get("ora") or "")
+            if ora:
+                quando = datetime(anno, mese, int(m.group(1)), int(ora.group(1)), int(ora.group(2)), tzinfo=ROMA).isoformat(timespec="minutes")
+            else:
+                quando = f"{anno}-{mese:02d}-{int(m.group(1)):02d}"
+        t = (e.get("testo") or "").lower()
+        f = "consegnato" if "consegnat" in t or "ritirat" in t else "consegna" if "in consegna" in t else "viaggio"
+        out.append({"quando": quando, "dove": e.get("dove", ""), "cosa": e.get("testo", ""), "fase": f})
+    out.reverse()
+    if out:
+        out[-1]["fase"] = fase_finale
+    return out
+
+
 def _amazon(p: dict) -> dict | None:
-    """Aggiorna un pacco Amazon già in lista. Aggiunge un evento a ogni cambio di stato."""
+    """Aggiorna un pacco Amazon già in lista: stima, posizione, corriere, numero di spedizione e aggiornamenti."""
     info = _amazon_leggi().get(p["codice"])
-    if not info and p.get("ordine"):  # ordine più vecchio di 30 giorni: si chiede da solo
-        try:
-            info = _amazon_spedizioni(_amazon_sessione().get_order(p["ordine"])).get(p["codice"])
-        except HTTPException:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("amazon: ordine %s", p.get("ordine"))
     if not info:
         return None
     fase, cosa = _amazon_traduci(info["stato"])
-    eventi = list(p.get("eventi") or [])
-    if not eventi or eventi[-1].get("cosa") != cosa:
-        eventi.append({"quando": datetime.now(ROMA).isoformat(timespec="minutes"), "dove": "", "cosa": cosa, "fase": fase})
-    return {"corriere": "Amazon", "fonte": "amazon", "eventi": eventi, "fase": fase,
-            "ordine": info["ordine"], "spedizione": info["spedizione"]}
+    det = info.get("dettaglio") or {}
+    eventi = _eventi_amazon(det, fase)
+    if not eventi:  # senza dettagli (pacco già consegnato o pagina non letta): un evento a ogni cambio di stato
+        eventi = list(p.get("eventi") or [])
+        if not eventi or eventi[-1].get("cosa") != cosa:
+            eventi.append({"quando": datetime.now(ROMA).isoformat(timespec="minutes"), "dove": "", "cosa": cosa, "fase": fase})
+    ultimo = eventi[-1] if eventi else {}
+    stima = "" if fase == "consegnato" else " · ".join(x for x in (info["stato"], det.get("fascia")) if x)
+    return {"corriere": "Amazon", "fonte": "amazon", "eventi": eventi, "fase": fase, "ordine": info["ordine"],
+            "spedizione": info["spedizione"], "stima": stima, "data_ordine": info.get("data", ""),
+            "destinazione": info.get("destinazione", ""), "consegna_con": det.get("corriere", ""),
+            "spedizione_id": det.get("spedizione", ""),
+            "posizione": " · ".join(x for x in (ultimo.get("cosa"), ultimo.get("dove")) if x)}
 
 
 async def importa_amazon() -> int:
@@ -343,13 +380,19 @@ async def importa_amazon() -> int:
     nuovi = 0
     for codice, info in pacchi.items():
         fase, cosa = _amazon_traduci(info["stato"])
-        if fase == "consegnato" or plancia._leggi(COL, codice)[0] or plancia._leggi(COL_TOLTI, codice)[0]:
+        if plancia._leggi(COL, codice)[0] or plancia._leggi(COL_TOLTI, codice)[0]:
             continue
         adesso = datetime.now(ROMA).isoformat(timespec="minutes")
-        plancia._scrivi(COL, codice, {
-            "codice": codice, "nome": info["nome"], "aggiunto": adesso, "controllato": adesso, "cap": None,
-            "corriere": "Amazon", "fonte": "amazon", "ordine": info["ordine"], "spedizione": info["spedizione"],
-            "eventi": [{"quando": adesso, "dove": "", "cosa": cosa, "fase": fase}], "fase": fase, "errore": None})
+        quando = (_data_consegna(info["stato"], info.get("data", "")) or adesso) if fase == "consegnato" else adesso
+        doc = {"codice": codice, "nome": info["nome"], "aggiunto": adesso, "controllato": adesso, "cap": None,
+               "corriere": "Amazon", "fonte": "amazon", "ordine": info["ordine"], "spedizione": info["spedizione"],
+               "eventi": [{"quando": quando, "dove": "", "cosa": cosa, "fase": fase}], "fase": fase, "errore": None}
+        if fase == "consegnato":  # ordine già concluso: va direttamente nello storico
+            doc["consegnato"] = quando
+            doc.update(data_ordine=info.get("data", ""), destinazione=info.get("destinazione", ""))
+        else:
+            doc.update(_amazon(doc) or {})
+        plancia._scrivi(COL, codice, doc)
         nuovi += 1
     return nuovi
 
@@ -417,14 +460,17 @@ async def _aggiorna(p: dict, avvisa: bool) -> dict:
         plancia._scrivi(COL, p["codice"], p)
         return p
     prima = p.get("fase")
+    n_prima = len(p.get("eventi") or [])
+    stima_prima = p.get("stima")
     p.update(trovato, errore=None)
     if p["fase"] == "consegnato" and not p.get("consegnato"):
         p["consegnato"] = adesso
     plancia._scrivi(COL, p["codice"], p)
-    if avvisa and prima and prima != p["fase"] and _notifica:
+    if avvisa and prima and (prima != p["fase"] or len(p["eventi"]) > n_prima
+                                  or (stima_prima is not None and p.get("stima") != stima_prima)) and _notifica:
         ultimo = p["eventi"][-1] if p["eventi"] else {}
         await _notifica(f"📦 {p.get('nome') or p['codice']}: {FASI[p['fase']].lower()}",
-                        " · ".join(x for x in (ultimo.get("cosa"), ultimo.get("dove")) if x))
+                        " · ".join(x for x in (p.get("stima") or "", ultimo.get("cosa"), ultimo.get("dove")) if x))
     return p
 
 
@@ -493,24 +539,33 @@ async def controlla_periodicamente():
     """Ogni ora: aggiorna i pacchi non ancora consegnati (notifica se cambia la fase) e toglie i consegnati vecchi."""
     while True:
         await asyncio.sleep(OGNI)
-        if await asyncio.to_thread(_amazon_attivo):
-            try:
-                if nuovi := await importa_amazon():
-                    log.info("amazon: %d pacchi nuovi", nuovi)
-            except HTTPException as ex:
-                log.warning("amazon: %s", ex.detail)
-            except Exception:  # noqa: BLE001
-                log.exception("importazione degli ordini Amazon")
         for p in _tutti():
+            if p.get("fonte") == "amazon":
+                continue  # li segue controlla_amazon_spesso
             try:
                 if p.get("fase") == "consegnato":
-                    quando = datetime.fromisoformat(p.get("consegnato") or p["aggiunto"])
-                    if (datetime.now(ROMA) - quando).days >= TIENI_CONSEGNATI:
-                        _togli(p["codice"])
-                    continue
+                    continue  # restano nello storico
                 await _aggiorna(p, avvisa=True)
             except HTTPException as ex:  # chiave o quota di Ship24: si riprova al prossimo giro
                 log.warning("pacco %s: %s", p.get("codice"), ex.detail)
             except Exception:  # noqa: BLE001
                 log.exception("controllo del pacco %s", p.get("codice"))
             await asyncio.sleep(2)  # gentili con i siti dei corrieri
+
+
+async def controlla_amazon_spesso():
+    """Ogni 3 minuti rilegge Amazon: aggiunge i pacchi nuovi e manda una notifica a ogni cambiamento di stato."""
+    await asyncio.sleep(20)
+    while True:
+        try:
+            if await asyncio.to_thread(_amazon_attivo):
+                if nuovi := await importa_amazon():
+                    log.info("amazon: %d pacchi nuovi", nuovi)
+                for p in _tutti():
+                    if p.get("fonte") == "amazon" and p.get("fase") != "consegnato":
+                        await _aggiorna(p, avvisa=True)
+        except HTTPException as ex:
+            log.warning("amazon: %s", ex.detail)
+        except Exception:  # noqa: BLE001
+            log.exception("controllo di Amazon")
+        await asyncio.sleep(AMAZON_OGNI)

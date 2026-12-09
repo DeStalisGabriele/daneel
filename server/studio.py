@@ -64,6 +64,7 @@ PREDEFINITE = {
     "ripasso_giorni": 7, "ripasso_ore_giorno": 2,
     "ore_studio_cfu": 15,
 }
+AVANZAMENTO = "avanzamento"   # sessioni di studio fatte: {"sessioni": [{"data", "esame", "tipo", "ore", "argomento", "stima"}]}
 FASI = [("teoria", "Teoria, seconda passata"), ("esercizi", "Esercizi"), ("simulazioni", "Simulazioni d'esame"),
         ("ripasso", "Ripasso")]
 
@@ -177,6 +178,23 @@ def _ore(e: dict, m: dict, imp: dict, oggi: date) -> dict:
             "avanzamento": round(avanzamento, 2), "stime": stime}
 
 
+def _sessioni() -> list[dict]:
+    d, _ = plancia._leggi(COL, AVANZAMENTO)
+    return [x for x in (d or {}).get("sessioni", []) if x.get("esame") and x.get("ore")]
+
+
+def _applica_fatto(ore: dict, fatto: dict) -> None:
+    """Toglie le ore già studiate dalle fasi (la prima passata si riduce con la teoria fatta)."""
+    t = min(fatto.get("teoria", 0), ore["prima_passata"])
+    ore["prima_passata"] = _r(max(0, ore["prima_passata"] - t))
+    tolto = t
+    for k in ("esercizi", "simulazioni", "ripasso"):
+        x = min(fatto.get(k, 0), ore[k])
+        ore[k] = _r(max(0, ore[k] - x)); tolto += x
+    ore["sessione"] = _r(max(0, ore["sessione"] - (tolto - t)))
+    ore["totale"] = _r(max(0, ore["totale"] - tolto))
+
+
 def _capacita(oggi: date, fine: date, imp: dict) -> dict[date, float]:
     occupato: dict[date, float] = {}
     try:
@@ -215,6 +233,7 @@ def _piano() -> dict:
     ultima = max(date.fromisoformat(e["data"]) for e in esami)
     libero = _capacita(oggi, ultima, imp)
     giorni: dict[str, list] = {}
+    sess = _sessioni()
 
     def prendi(e, k, g, h):
         libero[g] -= h
@@ -227,6 +246,13 @@ def _piano() -> dict:
         dx = date.fromisoformat(e["data"])
         m = _materiale(e["cartella"], tuple(e.get("escludi", [])))
         ore = _ore(e, m, imp, oggi)
+        mie = [x for x in sess if x["esame"] == e["id"]]
+        per_tipo: dict[str, float] = {}
+        for x in mie:
+            per_tipo[x.get("tipo", "teoria")] = per_tipo.get(x.get("tipo", "teoria"), 0) + float(x["ore"])
+        _applica_fatto(ore, per_tipo)
+        e["fatto"] = {"totale": _r(sum(per_tipo.values())), "per_tipo": {k: _r(v) for k, v in per_tipo.items()},
+                      "ultime": sorted(mie, key=lambda x: x["data"])[-6:][::-1]}
         e["materiale"], e["ore"] = m, ore
         e["fasi"] = {k: {"nome": n, "ore": ore[k], "da": None, "a": None, "mancano": 0.0} for k, n in FASI}
         # ripasso: solo negli ultimi giorni prima dell'esame
@@ -277,7 +303,8 @@ def _piano() -> dict:
         e["andamento"] = {"dal": prima[-1] if prima else min(storico),
                           "ore": _r(e["ore"]["sessione"] - r["sessione"]) if r else 0, "inizio": r["inizio"] if r else None}
     return {"oggi": oggi.isoformat(), "inizio_sessione": inizio_s.isoformat(), "esami": esami, "giorni": giorni,
-            "oggi_piano": giorni.get(oggi.isoformat(), []), "margine_ore": _r(margine),
+            "oggi_piano": giorni.get(oggi.isoformat(), []),
+            "fatto_oggi": [[x["esame"], x.get("tipo", "teoria"), float(x["ore"])] for x in sess if x["data"] == oggi.isoformat()], "margine_ore": _r(margine),
             "ipotesi": {k: imp[k] for k in ("parole_minuto", "minuti_immagine", "minuti_pagina_esercizi",
                                             "ripasso_giorni", "ripasso_ore_giorno", "ore_max_giorno", "ore_max_prima",
                                             "fine_lezioni", "ore_studio_cfu")},

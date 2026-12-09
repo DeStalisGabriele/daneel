@@ -17,13 +17,14 @@ import logging
 import os
 import re
 import secrets
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import PlainTextResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 import cibo
@@ -44,9 +45,12 @@ MAX_FOTO = 8 * 1024 * 1024  # byte per foto
 FILE = HOME / "tmp/app-file"  # gli altri allegati (PDF, documenti, fogli…), con il loro nome
 MAX_FILE = 25 * 1024 * 1024  # byte per file
 AUDIO = HOME / "tmp/app-vocali"
+INVII = HOME / "tmp/app-invii"  # i file che Daneel manda a Gabriele: <id>/<nome>, scaricati da /api/allegato
+MAX_INVIO = 50 * 1024 * 1024  # byte per file mandato a Gabriele
 MAX_AUDIO = 20 * 1024 * 1024  # byte per vocale (qualche minuto)
 TIMEOUT = 15 * 60  # secondi massimi per un turno
 ISCRIZIONI = DATI / "iscrizioni.json"  # i telefoni iscritti alle notifiche (Web Push)
+NOVITA = DATI / "novita.json"  # le ultime cose arrivate da sole (avvisi, notifiche, ricerche in background)
 CODA = DATI / "coda.json"  # i messaggi che aspettano il loro turno, e fino a quando il piano è in pausa per il limite
 PAUSA_SENZA_ORA = 30 * 60  # secondi: se il limite non dice quando si azzera, si riprova dopo mezz'ora
 ROMA = ZoneInfo("Europe/Rome")
@@ -68,6 +72,7 @@ SISTEMA = """Stai parlando con Gabriele dall'app "Daneel" sul suo iPhone, non da
 reply di Telegram né react: quando una skill dice "manda su Telegram" o "reply", qui vuol dire scriverlo nella risposta.
 - Le foto e i file che Gabriele allega arrivano come percorsi locali nel messaggio: leggili con Read (PDF compresi; \
 per Word, Excel e simili usa gli strumenti adatti). Non serve download_attachment.
+- **Per mandare un file a Gabriele** (PDF, Word, Excel, immagini, .md…) usa `~/bin/manda-file "percorso" "una riga di commento"`: nella chat compare come allegato che può aprire, salvare in File o girare su WhatsApp. Non scrivere percorsi locali come link: nell'app non si aprono.
 - Per mostrare un'immagine che sta sul web (per esempio la foto di un prodotto Amazon, il campo `immagine`) scrivi \
 ![nome](https://…): l'app la mostra. Non usare percorsi locali nelle immagini.
 - **Ogni risposta ha qualche emoji** (richiesta di Gabriele): di solito 1-3 per messaggio, per esempio all'inizio, \
@@ -80,6 +85,7 @@ accanto a un risultato o a un elenco; mai una per riga e mai al posto delle paro
 # apre un'altra chat: nella stessa conversazione Daneel affida a lui le richieste (NOTA_SUB in fondo al messaggio).
 # Redattore e Cacciatore di slide restano dentro /lezione.
 AGENTI = ("daneel", "calendario", "postino", "nutrizionista", "amanuense", "coach", "medico", "viaggiatore")
+NOTA_PARLATO = ("\n\n[Richiesta dettata a voce dal Comando rapido: la risposta sarà letta ad alta voce. Rispondi in italiano, in modo breve (al massimo 3-4 frasi), discorsivo, senza elenchi, markdown, link ed emoji.]")
 NOTA_SUB = ("\n\n[Dal menu dell'app Gabriele ha scelto il subagente `{0}`: affida a lui questa richiesta (strumento "
             "Agent/Task, subagent_type `{0}`) e riporta il suo risultato. Se la richiesta non c'entra con il suo ruolo, "
             "fai tu e diglielo in una riga.]")
@@ -297,6 +303,7 @@ async def _sveglia():
 async def _avvio():
     asyncio.create_task(_sveglia())
     asyncio.create_task(pacchi.controlla_periodicamente())
+    asyncio.create_task(pacchi.controlla_amazon_spesso())
 
 
 # ---------- Notifiche push (Web Push: su iPhone funzionano per le app aggiunte alla schermata Home) ----------
@@ -346,9 +353,23 @@ def _testo_notifica(testo: str, massimo: int = 600) -> str:
     return t if len(t) <= massimo else t[:massimo - 1].rstrip() + "…"
 
 
+def _novita_aggiungi(titolo: str, testo: str, agente: str):
+    """Tiene un elenco delle ultime 60 notifiche, così nell'app c'è un posto solo dove rivedere tutto."""
+    try:
+        v = json.loads(NOVITA.read_text()) if NOVITA.exists() else []
+    except ValueError:
+        v = []
+    v.append({"ts": time.time(), "titolo": titolo, "testo": _testo_notifica(testo, 900), "agente": agente})
+    _scrivi_atomico(NOVITA, json.dumps(v[-60:], ensure_ascii=False))
+
+
 async def notifica(titolo: str, testo: str, agente: str = "daneel"):
     """Senza titolo iOS scriverebbe "Daneel" accanto all'icona, e Gabriele non lo vuole: il titolo diventa la prima
     riga della risposta e il corpo il resto. L'anteprima corta e l'espansione col dito le fa iOS da sé."""
+    try:
+        _novita_aggiungi(titolo, testo, agente)
+    except Exception:
+        log.warning("novità non salvata")
     if not _leggi_iscrizioni():
         return 0
     pulito = _testo_notifica(testo)
@@ -527,14 +548,16 @@ async def _esegui(t: Turno, prompt: str, audio: Path | None = None):
         errore = None
         risposta = f"⏸️ Limite del piano raggiunto: riprendo da solo {_ora(fino)} ({len(c['voci'])} in coda)."
         storia["messaggi"].append({"ruolo": "sistema", "testo": risposta, "ts": time.time()})
+        _scrivi_storia(t.agente, storia)
         await t.aggiungi({"tipo": "pausa", "testo": risposta})
     else:
         if risposta.strip():
             storia["messaggi"].append({"ruolo": "daneel", "testo": risposta.strip(), "ts": time.time()})
         if errore:
             storia["messaggi"].append({"ruolo": "errore", "testo": errore, "ts": time.time()})
+        _scrivi_storia(t.agente, storia)
+        if errore:
             await t.aggiungi({"tipo": "errore", "testo": errore})
-    _scrivi_storia(t.agente, storia)
     # Se intanto Gabriele ha chiuso l'app (o lo schermo è spento), lo avvisa con una notifica.
     if time.time() - _ultimo_visibile > VISIBILE_PER and (risposta.strip() or errore):
         try:
@@ -559,13 +582,14 @@ async def stato(agente: str = "daneel", authorization: str | None = Header(None)
     c = _leggi_coda()
     return {"messaggi": s["messaggi"][-200:], "in_corso": vivo and turno.agente == agente,
             "occupato": turno.agente if vivo and turno.agente != agente else None,
-            "coda": len(c["voci"]), "pausa_fino": c["pausa_fino"] if c["pausa_fino"] > time.time() else 0}
+            "coda": len(c["voci"]), "pausa_fino": c["pausa_fino"] if c["pausa_fino"] > time.time() else 0,
+            "app": int((QUI / "static/index.html").stat().st_mtime)}
 
 
 @app.post("/api/messaggio")
 async def messaggio(testo: str = Form(""), agente: str = Form("daneel"), foto: list[UploadFile] = File(default=[]),
                     file: list[UploadFile] = File(default=[]), audio: UploadFile | None = File(default=None),
-                    breve: str = Form(""), authorization: str | None = Header(None)):
+                    breve: str = Form(""), parlato: str = Form(""), authorization: str | None = Header(None)):
     """`breve` (per il Comando rapido "Condividi con Daneel" dell'iPhone): risponde subito con un JSON invece di
     seguire la risposta in streaming; il turno gira comunque sul server e la risposta arriva in chat con la notifica."""
     global turno
@@ -616,6 +640,8 @@ async def messaggio(testo: str = Form(""), agente: str = Form("daneel"), foto: l
         foto_txt += ("\n\n[File allegati: " + ", ".join(allegati) + "]") if allegati else ""
         nota = NOTA_SUB.format(via) if via != "daneel" else ""
         prompt = (foto_txt if vocale else (testo or "(nessun testo)") + foto_txt) + nota
+        if parlato:
+            prompt += NOTA_PARLATO
         voce_msg = {"ruolo": "gabriele", "testo": "…" if vocale else testo, "foto": len(percorsi),
                     "file": [Path(a).name for a in allegati], "vocale": bool(vocale), "via": via if via != "daneel" else None,
                     "ts": time.time(), "id": id_}
@@ -648,6 +674,24 @@ async def messaggio(testo: str = Form(""), agente: str = Form("daneel"), foto: l
             return {"in_coda": True, "id": id_, "posizione": len(c["voci"]),
                     "pausa_fino": c["pausa_fino"] if c["pausa_fino"] > time.time() else 0}
     return StreamingResponse(t.segui(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/voce")
+async def voce(testo: str = Form(""), authorization: str | None = Header(None)):
+    """Per il Comando rapido vocale dell'iPhone (Back Tap): manda il testo dettato, aspetta la risposta di Daneel
+    (fino a 2 minuti) e la restituisce come testo semplice da leggere ad alta voce. La risposta resta anche in chat."""
+    _controlla(authorization)
+    if not testo.strip():
+        raise HTTPException(400, "testo vuoto")
+    t0 = time.time()
+    await messaggio(testo=testo, agente="daneel", foto=[], file=[], audio=None, breve="1", parlato="1",
+                    authorization=authorization)
+    for _ in range(120):
+        await asyncio.sleep(1)
+        for m in reversed(_leggi_storia("daneel")["messaggi"]):
+            if m.get("ts", 0) > t0 and m.get("ruolo") in ("daneel", "errore"):
+                return PlainTextResponse(m["testo"])
+    return PlainTextResponse("Ci sta ancora lavorando: trovi la risposta in chat.")
 
 
 @app.post("/api/coda/togli")
@@ -816,6 +860,81 @@ async def _silenzioso(prompt: str):
         await notifica("", testo)
         return {"detto": testo}
     return {"detto": None}
+
+
+def _nome_sicuro(nome: str) -> str:
+    return (re.sub(r"[^\w.\- ()àèéìòùÀÈÉÌÒÙ]", "_", Path(nome).name).strip(". ") or "file")[-120:]
+
+
+@app.post("/api/invia-file")
+async def invia_file(dati: dict, authorization: str | None = Header(None)):
+    """Un file del server che arriva a Gabriele nella chat dell'app, come allegato (~/bin/manda-file). Accetta solo
+    file dentro la home; ne fa una copia, così l'originale si può spostare o cancellare."""
+    _controlla(authorization)
+    try:
+        p = Path(str(dati.get("percorso", ""))).expanduser().resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise HTTPException(404, "file non trovato")
+    if not p.is_file() or HOME.resolve() not in p.parents:
+        raise HTTPException(400, "serve un file dentro la home")
+    if p.stat().st_size > MAX_INVIO:
+        raise HTTPException(413, "file troppo grande (massimo 50 MB)")
+    id_ = secrets.token_hex(8)
+    nome = _nome_sicuro(str(dati.get("nome") or p.name))
+    cartella = INVII / id_
+    cartella.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(shutil.copyfile, p, cartella / nome)
+    testo = str(dati.get("testo", "")).strip()
+    storia = _leggi_storia("daneel")
+    storia["messaggi"].append({"ruolo": "daneel", "testo": testo, "ts": time.time(),
+                               "allegati": [{"id": id_, "nome": nome, "dim": (cartella / nome).stat().st_size}]})
+    _scrivi_storia("daneel", storia)
+    if not dati.get("senza_notifica"):
+        try:
+            await notifica("", (testo + "\n" if testo else "") + "📎 " + nome)
+        except Exception:  # noqa: BLE001
+            log.exception("notifica dell'allegato non mandata")
+    return {"ok": True, "id": id_, "nome": nome}
+
+
+@app.get("/api/allegato/{id_}/{nome}")
+async def allegato(id_: str, nome: str, authorization: str | None = Header(None)):
+    _controlla(authorization)
+    if not re.fullmatch(r"[0-9a-f]{16}", id_):
+        raise HTTPException(404, "allegato sconosciuto")
+    f = INVII / id_ / _nome_sicuro(nome)
+    if not f.is_file():
+        raise HTTPException(404, "allegato non più disponibile")
+    return FileResponse(f, filename=f.name, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/novita")
+async def novita(authorization: str | None = Header(None)):
+    _controlla(authorization)
+    try:
+        return {"voci": json.loads(NOVITA.read_text())[::-1] if NOVITA.exists() else []}
+    except ValueError:
+        return {"voci": []}
+
+
+_ricerche: set = set()
+
+
+@app.post("/api/ricerca")
+async def ricerca(dati: dict, authorization: str | None = Header(None)):
+    """Una ricerca affidata a Daneel in background: lavora a parte e, quando ha trovato, scrive in chat e manda la notifica."""
+    _controlla(authorization)
+    cosa = str(dati.get("cosa", "")).strip()[:400]
+    if not cosa:
+        raise HTTPException(400, "manca cosa cercare")
+    if len(_ricerche) >= 2:
+        raise HTTPException(429, "due ricerche già in corso")
+    prompt = ("Gabriele ti affida una ricerca in background: " + cosa + "\n\nCerca davvero (web e, se serve, i tuoi strumenti), poi rispondi breve e concreto: "
+              "massimo 3-5 opzioni con prezzi in euro, fonte e link, e una riga di consiglio. Se non trovi, dillo.")
+    t = asyncio.create_task(_silenzioso(prompt))
+    _ricerche.add(t)
+    t.add_done_callback(_ricerche.discard)
+    return {"ok": True}
 
 
 @app.post("/api/visibile")

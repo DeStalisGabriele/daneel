@@ -113,6 +113,7 @@
     const testaClip = el("clipPath", {id: id + "t"}, defs);
     el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46}, testaClip);
 
+    const ombra = el("ellipse", {cx: 100, cy: 178, rx: 46, ry: 7, fill: "#1c2a55", opacity: .16}, svg);   // ombra sotto: si stringe quando sale
     const corpo = el("g", {}, svg);              // tutto ciò che salta e respira
     const dietro = el("g", {}, corpo);           // accessori dietro la testa (antenna, foglie, piuma)
     const orecchie = el("g", {fill: "#c3c9d6"}, corpo);
@@ -243,13 +244,14 @@
         const lento = m === "dorme" ? .55 : 1;
         const respiro = Math.sin(t * 2.2 * lento) * .025;
         sx = 1 + respiro; sy = 1 - respiro;
-        dy = Math.sin(t * 1.1 * lento) * 2.5;
+        dy = Math.sin(t * 1.1 * lento) * 4.5;                       // galleggia piano, come in un respiro lungo
         rot = m === "pensa" ? Math.sin(t * 2.4) * 4 : Math.sin(t * .7) * 1.5;
         if (m === "felice") dy -= Math.abs(Math.sin(t * 7)) * 6;
         if (s.salto > 0) { dy -= Math.sin(s.salto * Math.PI) * 16; sy += Math.sin(s.salto * Math.PI * 2) * .06; s.salto = Math.max(0, s.salto - .045); }
         if (s.tremito > 0) { rot += Math.sin(t * 40) * 6 * s.tremito; s.tremito = Math.max(0, s.tremito - .03); }
         if (opz.segui && dito && ora - dito.t < 4000 && m !== "dorme") rot += s.sguardo.x * .5;
       }
+      ombra.setAttribute("rx", (46 - dy * 0.9).toFixed(1)); ombra.setAttribute("opacity", (0.16 - dy * 0.006).toFixed(3));
       corpo.setAttribute("transform", `translate(100 ${162 + dy}) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-100 -162)`);
     }
 

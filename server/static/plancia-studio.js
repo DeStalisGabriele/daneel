@@ -105,7 +105,9 @@
         : `<div class="st-oggi"><b>Oggi niente studio d'esame in programma</b><span>Margine in sessione: ~${ore(piano.margine_ore)}.</span></div>`;
     const av = Math.min(...piano.esami.map((e) => e.ore.avanzamento));
     const provv = av < 1 ? `<div class="st-oggi"><span>${IC("trend",14)} Stima provvisoria: il corso è al ${Math.round(av * 100)}% e mancano ancora lezioni e file. Il piano si ricalcola da solo quando il TEORIA cresce o aggiungi esercizi e temi d'esame.</span></div>` : "";
-    card.innerHTML = oggi + corsie() + provv;
+    const fatto = (piano.fatto_oggi || []).length
+      ? `<div class="st-oggi"><b>Studiato oggi: ${piano.fatto_oggi.map(([id, f, h]) => esc(nomi[id]) + " " + (FASE[f] || f).toLowerCase() + " " + ore(h)).join(" · ")}</b></div>` : "";
+    card.innerHTML = fatto + oggi + corsie() + provv;
     card.querySelectorAll(".st-corsia").forEach((b) => b.onclick = () => apri(b.dataset.id));
   }
 
@@ -167,6 +169,10 @@
         ${e.inizio ? `<p class="st-consiglio"><b>${e.anticipa ? "Anticipa: inizia il " : "In sessione dal "}${gg(e.inizio)}</b>: ${ore(e.ore.sessione)} in sessione, ${ore(e.ore.totale)} in tutto (i CFU ne prevedono ~${e.ore.cfu_ore}).</p>` : ""}
         <div class="st-vt">${fasi}</div></div>
       ${e.ore.stime.length || e.andamento.ore ? `<div class="st-box"><h4>Stima provvisoria</h4>${e.ore.stime.map((s) => `<p class="st-nota">• ${esc(s)}</p>`).join("")}${e.andamento.ore ? `<p class="st-nota">• Dal ${gg(e.andamento.dal)}: ${e.andamento.ore > 0 ? "+" : ""}${ore(e.andamento.ore)} in sessione${e.andamento.inizio && e.andamento.inizio !== e.inizio ? " (inizio era il " + gg(e.andamento.inizio) + ")" : ""}.</p>` : ""}</div>` : ""}
+      ${e.fatto && e.fatto.totale ? `<div class="st-box"><h4>Studiato finora</h4>
+        <div class="st-riga"><span>Ore registrate</span><span>${ore(e.fatto.totale)}</span></div>
+        ${Object.entries(e.fatto.per_tipo).map(([k, h]) => `<div class="st-riga"><span>${esc(FASE[k] || k)}</span><span>${ore(h)}</span></div>`).join("")}
+        ${e.fatto.ultime.map((x) => `<p class="st-nota">• ${gg(x.data)} · ${esc((FASE[x.tipo] || x.tipo).toLowerCase())} ${ore(x.ore)}${x.stima ? " (stima)" : ""}: ${esc(x.argomento || "")}</p>`).join("")}</div>` : ""}
       <div class="st-box"><h4>Suggerimenti</h4>${e.consigli.map((c) => `<p class="st-consiglio">${esc(c)}</p>`).join("")}</div>
       <div class="st-box"><h4>Materiale misurato</h4>
         <div class="st-riga"><span>TEORIA.docx oggi</span><span>${m.parole.toLocaleString("it-IT")} parole · ${m.immagini} immagini</span></div>

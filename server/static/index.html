@@ -10,17 +10,19 @@
 <meta name="apple-mobile-web-app-title" content="Daneel">
 <meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="apple-touch-icon" href="icona-180.png">
 <script src="daneel.js?v=5"></script>
 <style>
 :root {
-  --sfondo: #f4f4f6; --carta: #ffffff; --testo: #15171c; --tenue: #6b7080; --bordo: #e2e3e8;
-  --mio: #2f6fed; --mio-testo: #ffffff; --accento: #2f6fed; --errore: #c0392b; --chip: #eceef3;
+  --sfondo: #ffffff; --carta: #ffffff; --testo: #1c1e21; --tenue: #5d6673; --bordo: #e3e7ee;
+  --mio: #0040dc; --mio-testo: #ffffff; --accento: #0040dc; --errore: #c0392b; --chip: #eceef3;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --sfondo: #0f1115; --carta: #1a1d24; --testo: #eceef3; --tenue: #8d93a3; --bordo: #2a2e38;
-    --mio: #3b78f0; --mio-testo: #ffffff; --accento: #6d9cff; --errore: #ff6b5b; --chip: #232733;
+    --mio: #2f6bff; --mio-testo: #ffffff; --accento: #7aa2ff; --errore: #ff6b5b; --chip: #232733;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -51,6 +53,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .msg.errore { background: transparent; color: var(--errore); font-size: 14px; border: 1px dashed var(--errore); }
 .msg.sistema { margin: 14px auto 8px; padding: 2px 10px; background: transparent; color: var(--tenue); font-size: 13px; text-align: center; }
 .msg .foto-n { display: block; font-size: 13px; opacity: .85; }
+.msg .allegato { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 2px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 14px; background: rgba(127,127,127,.08); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.msg .allegato .ic { font-size: 22px; }
+.msg .allegato b { display: block; font-weight: 600; word-break: break-all; }
+.msg .allegato small { opacity: .7; font-size: 12px; }
 /* un messaggio che aspetta in coda (Daneel sta rispondendo a un altro, o il piano è al limite): tocca per toglierlo */
 .msg.in-coda { opacity: .62; cursor: pointer; }
 .msg .coda-n { display: block; margin-top: 3px; font-size: 12px; opacity: .9; }
@@ -127,7 +133,7 @@ header .indietro { position: static; display: flex; width: 40px; height: 40px; m
 html.plancia header .indietro { display: none; }
 #pagina { flex: 1; width: 100%; border: 0; background: var(--sfondo); display: none; }
 html.plancia #pagina { display: block; }
-html.plancia body > header, html.plancia #chat, html.plancia body > footer, html.plancia #velo { display: none !important; }
+html.plancia body > header, html.plancia #chat, html.plancia body > footer { display: none !important; }
 .barra { display: flex; align-items: flex-end; gap: 2px; }
 .allega, #agenti { margin-bottom: -2px; }
 #documento { width: 34px; }  /* più stretta: la barra resta larga per scrivere */
@@ -205,6 +211,32 @@ footer.registra:not(.bloccato) #lucchetto { display: flex; }
 .vuoto .esempi { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; align-items: center; }
 .vuoto .esempi button { background: var(--carta); border: 1px solid var(--bordo); padding: 8px 14px; border-radius: 14px;
   color: var(--testo); font-size: 15px; }
+/* tema «Muse»: tanta aria, titoli grandi, bolle e tasti a pillola */
+body, button, input { font-family: Montserrat, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.msg { border-radius: 22px; } .msg.gabriele { border-bottom-right-radius: 8px; } .msg.daneel { border-bottom-left-radius: 8px; }
+.vuoto .esempi button { border-radius: 999px; background: color-mix(in srgb, var(--accento) 8%, var(--carta)); border-color: transparent; font-weight: 500; }
+.vuoto .grande-titolo { font-size: clamp(30px, 8.5vw, 42px); line-height: 1.08; font-weight: 700; letter-spacing: -.03em; color: var(--testo); margin: 0 0 6px; }
+.vuoto .grande-titolo b { color: var(--accento); display: inline-block; animation: pinzo .55s ease both; }
+.vuoto .sotto { font-size: 15px; color: var(--tenue); margin-bottom: 4px; }
+@keyframes pinzo { from { opacity: 0; transform: translateY(10px); } }
+#accesso button { border-radius: 999px; }
+/* novità */
+#novitaBtn { position: relative; }
+#novitaBtn .n { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--mio); color: #fff; font-size: 10px; font-weight: 700; display: none; place-items: center; }
+#novitaBtn.nuove .n { display: grid; }
+#novita { position: fixed; inset: 0; z-index: 60; background: rgba(15,20,35,.45); display: none; align-items: flex-end; justify-content: center; }
+#novita.su { display: flex; }
+#novita .foglio { background: var(--carta); width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; border-radius: 26px 26px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+#novita h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.02em; }
+#novita .sub { color: var(--tenue); font-size: 14px; margin: 0 0 12px; }
+#novita .cerca { display: flex; gap: 8px; margin-bottom: 12px; }
+#novita .cerca input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 999px; border: 1px solid var(--bordo); background: var(--sfondo); color: var(--testo); font-size: 15px; }
+#novita .cerca button { background: var(--mio); color: #fff; border-radius: 999px; padding: 0 18px; font-weight: 600; }
+#novita .voce { border-top: .5px solid var(--bordo); padding: 11px 0; }
+#novita .voce b { display: block; font-size: 15px; } #novita .voce small { color: var(--tenue); font-size: 12px; }
+#novita .voce p { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; }
+#novita .chiudi { width: 100%; margin-top: 10px; padding: 12px; border-radius: 999px; background: var(--chip); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -212,20 +244,19 @@ footer.registra:not(.bloccato) #lucchetto { display: flex; }
   <button class="indietro" data-rete aria-label="Torna alla rete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
   <span id="testa"></span>
   <h1><span id="nome">Daneel</span> <span class="stato" id="stato">pronto</span></h1>
+  <button class="icona" id="novitaBtn" aria-label="Novità e ricerche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg><span class="n"></span></button>
   <button class="icona" id="campanella" aria-label="Notifiche"></button>
   <button class="icona" id="nuova" title="Nuova chat" aria-label="Nuova chat">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
   </button>
 </header>
 <main id="chat"></main>
-<div id="velo"></div>
+<div id="novita"><div class="foglio" id="novitaFoglio"></div></div>
 <footer>
-  <div id="tendina" role="menu" aria-label="Con chi vuoi parlare"><div class="titolo">Con chi vuoi parlare?</div></div>
   <div id="lucchetto" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="m6 15 6-6 6 6"/></svg></div>
   <div id="via"></div>
   <div id="anteprime"></div>
   <div class="barra">
-    <button class="icona" id="agenti" aria-label="Scegli con chi parlare" aria-haspopup="menu"><span class="mini"></span></button>
     <!-- Il campo file sta, invisibile, proprio sopra la fotocamera: si tocca lui, e iOS apre il suo menu
          (Libreria foto, Scatta foto…) da lì invece che da un punto a caso dello schermo. -->
     <span class="icona allega" id="allega">
@@ -328,7 +359,7 @@ const info = id => AGENTI.find(a => a.id === id) || AGENTI[0];
 
 // ---------- La mascotte ----------
 let piccolo = creaDaneel($("#testa"), {dimensione: 36});
-let mini = creaDaneel($("#agenti .mini"), {dimensione: 32, figura: agente});
+let mini = {umore() {}, tocca() {}};   // il piccolo accanto alla barra non c'è più: Daneel sceglie da solo a chi affidare
 let grande = null, tUmore = null, tParla = null;
 function umoreBase() {   // dorme dalle 23:30 alle 7 (la regola del telefono alle 23)
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
@@ -382,23 +413,64 @@ function md(t) {
 
 // ---------- Interfaccia ----------
 function giu() { chat.scrollTop = chat.scrollHeight; }
+const FRASI = ["<b>controlla le mail</b> mentre studi", "<b>segue i tuoi allenamenti</b> mentre dormi", "<b>tiene i conti</b> mentre vivi", "<b>cerca i voli</b> mentre lavori", "<b>ricorda tutto</b> mentre ti concentri", "<b>prepara il viaggio</b> mentre sogni"];
+let fraseT = null;
 function vuoto() {
   const a = info(agente);
   chat.innerHTML = `<div class="vuoto"><div class="grande"></div>
-    <div>Ciao Gabriele, cosa ti serve?${a.id === "daneel" ? "" : `<br>${a.emoji} Ci pensa il ${a.nome}.`}</div>
+    <div class="sotto">Ciao Gabriele</div>
+    <h2 class="grande-titolo" id="frase">Daneel ${FRASI[0]}</h2>
+    ${a.id === "daneel" ? "" : `<div>${a.emoji} Ci pensa il ${a.nome}.</div>`}
     <div class="esempi">${a.esempi.map(e => `<button>${esc(e)}</button>`).join("")}</div></div>`;
   chat.querySelectorAll(".esempi button").forEach(b => b.onclick = () => { testo.value = b.textContent; aggiornaInvia(); manda(); });
   grande = creaDaneel(chat.querySelector(".grande"), {dimensione: 140, segui: true});
   grande.umore(piccolo.stato);
+  clearInterval(fraseT); let fi = 0;
+  const fe = $("#frase"); if (fe) { fe.innerHTML = "Daneel " + FRASI[0]; fraseT = setInterval(() => { const x = $("#frase"); if (!x) return clearInterval(fraseT); fi = (fi + 1) % FRASI.length; x.innerHTML = "Daneel " + FRASI[fi]; }, 3600); }
 }
 function aggiungiMsg(m) {
   if (chat.querySelector(".vuoto")) chat.innerHTML = "";
   const d = document.createElement("div"); d.className = "msg " + m.ruolo;
-  if (m.ruolo === "daneel") d.innerHTML = md(m.testo);
+  if (m.ruolo === "daneel") { d.innerHTML = md(m.testo || ""); (m.allegati || []).forEach(a => d.appendChild(bottoneAllegato(a))); }
   else { d.textContent = (m.via ? info(m.via).emoji + " " : "") + (m.vocale ? "🎤 " : "") + (m.testo || ""); if (m.file && m.file.length) { const s = document.createElement("span"); s.className = "foto-n"; s.textContent = "📎 " + m.file.join(", "); d.prepend(s); }
     if (m.foto) { const s = document.createElement("span"); s.className = "foto-n"; s.textContent = `📷 ${m.foto} foto`; d.prepend(s); } }
   if (m.coda) segnaInCoda(d, m.id);
   chat.appendChild(d); return d;
+}
+// ---------- Allegati mandati da Daneel: toccando si scarica (con il codice) e si apre il foglio Condividi di iOS ----------
+const _allegati = {};   // id -> File già scaricato: il secondo tocco condivide subito (iOS vuole il tocco "fresco")
+function dimensione(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+function iconaFile(nome) { const e = (nome.split(".").pop() || "").toLowerCase();
+  return e === "pdf" ? "📕" : ["doc", "docx"].includes(e) ? "📘" : ["xls", "xlsx", "csv"].includes(e) ? "📗" : ["png", "jpg", "jpeg", "heic", "webp"].includes(e) ? "🖼️" : "📄"; }
+function bottoneAllegato(a) {
+  const b = document.createElement("button"); b.className = "allegato";
+  const nota = document.createElement("small");
+  b.innerHTML = `<span class="ic">${iconaFile(a.nome)}</span><span><b>${esc(a.nome)}</b></span>`;
+  nota.textContent = (a.dim ? dimensione(a.dim) + " · " : "") + "tocca per aprire";
+  b.lastChild.appendChild(nota);
+  b.onclick = () => apriAllegato(a, nota);
+  return b;
+}
+async function condividi(f, nota) {
+  if (navigator.canShare && navigator.canShare({files: [f]})) {
+    try { await navigator.share({files: [f]}); return; }
+    catch (e) { if (e.name === "AbortError") return; if (e.name === "NotAllowedError") { nota.textContent = "Pronto · tocca di nuovo per aprire"; return; } }
+  }
+  const u = URL.createObjectURL(f), l = document.createElement("a");
+  l.href = u; l.download = f.name; document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+async function apriAllegato(a, nota) {
+  if (_allegati[a.id]) return condividi(_allegati[a.id], nota);
+  nota.textContent = "scarico…";
+  try {
+    const r = await api(`/api/allegato/${a.id}/${encodeURIComponent(a.nome)}`);
+    if (!r.ok) { nota.textContent = r.status === 404 ? "non più disponibile" : "errore " + r.status; return; }
+    const blob = await r.blob();
+    _allegati[a.id] = new File([blob], a.nome, {type: blob.type || "application/octet-stream"});
+    nota.textContent = (a.dim ? dimensione(a.dim) + " · " : "") + "tocca per aprire";
+    await condividi(_allegati[a.id], nota);
+  } catch (e) { nota.textContent = "errore di rete: riprova"; }
 }
 function segnaInCoda(d, id) {
   d.classList.add("in-coda"); d.dataset.id = id;
@@ -475,13 +547,17 @@ function api(percorso, opz = {}) {
   return fetch(percorso, {...opz, headers: {...(opz.headers || {}), Authorization: "Bearer " + token}});
 }
 
+function firma(s) { const m = s.messaggi, u = m[m.length - 1]; return m.length + "|" + (u ? (u.ts || 0) + "|" + (u.testo || "").length + "|" + (u.allegati || []).length : ""); }
+let versioneApp = 0;   // se il server ha un index.html più nuovo, l'app si ricarica da sola (quando è libera)
+function appVecchia(s) { if (!s || !s.app) return false; if (!versioneApp) versioneApp = s.app; return s.app !== versioneApp && !occupato && !bollaViva && !reg; }
 async function carica() {
   let r;
   try { r = await api("api/stato"); } catch (e) { setStato("server non raggiungibile (Tailscale acceso?)"); return; }
   if (r.status === 401) { $("#accesso").classList.add("su"); return; }
   const s = await r.json();
   if (bollaViva) return;   // un flusso è già aperto
-  messaggiNoti = s.messaggi.length;
+  if (appVecchia(s)) { location.reload(); return; }
+  messaggiNoti = firma(s);
   codaN = s.coda || 0; pausaFino = (s.pausa_fino || 0) * 1000;
   mostraStoria(s.messaggi);
   if (!s.in_corso && !occupato) setStato(statoPronto());
@@ -712,6 +788,42 @@ function avviso(t) {
 }
 
 // ---------- Notifiche push ----------
+// ---------- Novità: tutto quello che arriva da solo, e le ricerche in background ----------
+const novitaEl = $("#novita"), novitaFoglio = $("#novitaFoglio");
+let novitaVoci = [];
+const novitaVista = () => { try { return +localStorage.getItem("novitaVista") || 0; } catch (e) { return 0; } };
+function segnaNovita() {
+  const n = novitaVoci.filter(v => v.ts > novitaVista()).length, b = $("#novitaBtn");
+  b.classList.toggle("nuove", n > 0); b.querySelector(".n").textContent = n > 9 ? "9+" : n;
+}
+async function caricaNovita() {
+  try { const r = await api("api/novita"); if (r.ok) { novitaVoci = (await r.json()).voci || []; segnaNovita(); } } catch (e) {}
+}
+function apriNovita() {
+  novitaFoglio.innerHTML = `<h2>Novità</h2><p class="sub">Quello che Daneel ha fatto o trovato da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
+    <div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><div id="elencoN"></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
+  const el = $("#elencoN");
+  if (!novitaVoci.length) el.innerHTML = '<p class="sub">Ancora niente.</p>';
+  for (const v of novitaVoci) {
+    const d = document.createElement("div"); d.className = "voce";
+    const quando = new Date(v.ts * 1000).toLocaleString("it-IT", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+    d.innerHTML = `<b>${esc(v.titolo || (info(v.agente).emoji + " " + info(v.agente).nome))}</b><small>${quando}</small><p>${esc(v.testo)}</p>`;
+    el.appendChild(d);
+  }
+  const chiudi = () => novitaEl.classList.remove("su");
+  $("#chiudiN").onclick = chiudi; novitaEl.onclick = e => { if (e.target === novitaEl) chiudi(); };
+  const vai = async () => {
+    const i = $("#cosaCerca"), v = i.value.trim(); if (!v) return; i.value = "";
+    const r = await api("api/ricerca", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cosa: v})});
+    avviso(r.ok ? "Ci lavoro in background: ti scrivo appena ho trovato 🔎" : "Ho già due ricerche in corso, riprova tra poco.");
+  };
+  $("#vaCerca").onclick = vai; $("#cosaCerca").addEventListener("keydown", e => { if (e.key === "Enter") vai(); });
+  try { localStorage.setItem("novitaVista", String(Date.now() / 1000)); } catch (e) {}
+  segnaNovita(); novitaEl.classList.add("su");
+}
+$("#novitaBtn").onclick = apriNovita;
+caricaNovita(); setInterval(caricaNovita, 60000);
+
 // Su iPhone funzionano solo dall'app aggiunta alla schermata Home, e il permesso si chiede toccando la campanella.
 const SVG_CAMP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
 const campanella = $("#campanella");
@@ -774,7 +886,8 @@ function segnalaVisibile() {
   if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
   if (occupato || bollaViva || reg) return;
   api("api/stato").then(r => r.ok ? r.json() : null).then(s => {
-    if (s && !bollaViva && !occupato && (s.in_corso || s.messaggi.length !== messaggiNoti)) carica();
+    if (appVecchia(s)) { location.reload(); return; }
+    if (s && !bollaViva && !occupato && (s.in_corso || firma(s) !== messaggiNoti)) carica();
   }).catch(() => {});
 }
 setInterval(segnalaVisibile, 15000);
@@ -791,27 +904,9 @@ $("#nuova").onclick = async () => {
   const r = await api("api/nuova", {method: "POST"}); if (r.ok) vuoto();
 };
 
-// Tendina: una voce per agente, con la sua mascotte. Scegliere non cambia chat: dice a Daneel a chi affidare.
-const tendina = $("#tendina"), velo = $("#velo");
-AGENTI.forEach(a => {
-  const v = document.createElement("button");
-  v.className = "voce"; v.dataset.id = a.id; v.setAttribute("role", "menuitem");
-  v.innerHTML = `<span class="av"></span><span><b>${a.emoji} ${a.nome}</b><small>${esc(a.ruolo)}</small></span><span class="spunta">✓</span>`;
-  creaDaneel(v.querySelector(".av"), {dimensione: 44, figura: a.id});
-  v.onclick = () => { chiudiTendina(); scegli(a.id); };
-  tendina.appendChild(v);
-});
-function apriTendina() {
-  tendina.querySelectorAll(".voce").forEach(v => v.classList.toggle("scelto", v.dataset.id === agente));
-  tendina.classList.add("su"); velo.classList.add("su"); testo.blur();
-}
-function chiudiTendina() { tendina.classList.remove("su"); velo.classList.remove("su"); }
-$("#agenti").onclick = () => tendina.classList.contains("su") ? chiudiTendina() : apriTendina();
-velo.onclick = chiudiTendina;
 function mostraAgente() {
   const a = info(agente);
   testo.placeholder = "Scrivi a Daneel…";
-  $("#agenti .mini").innerHTML = ""; mini = creaDaneel($("#agenti .mini"), {dimensione: 32, figura: agente});
   // etichetta sopra il campo: a chi va il prossimo messaggio, con la ✕ per tornare su Auto
   $("#via").classList.toggle("su", a.id !== "daneel");
   $("#via").innerHTML = a.id === "daneel" ? "" : `${a.emoji} Daneel lo affida al <b>${a.nome}</b> <button aria-label="Torna su Auto">✕</button>`;
@@ -1043,9 +1138,15 @@ function fineTocco(e) {
   puntatori.delete(e.pointerId); distPrima = 0;
   if (!puntatori.size) { trascina = false; ultimoTocco = Date.now(); }
   if (tap) {
-    const x = e.clientX, y = e.clientY; let scelto = null, dmin = 1e9;
-    nodi.forEach(n => { const d = Math.hypot(n.p.x - x, n.p.y - y); if (d < Math.max(n.rad * 1.35, 30) && d < dmin) { dmin = d; scelto = n.r.id; } });
-    if (!scelto && centroRete && Math.hypot(centroRete.x - x, centroRete.y - y) < Math.max(centroRete.rad * 1.3, 40)) scelto = "chat";
+    // Priorità a ciò che si vede sopra (2026-11-18): prima i nodi davanti alla mascotte (z > 0, canvas "davanti"),
+    // poi la Chat al centro, e solo dopo i nodi che stanno dietro di lei; fra più nodi vince il più avanti.
+    const x = e.clientX, y = e.clientY;
+    const tocca = n => Math.hypot(n.p.x - x, n.p.y - y) < Math.max(n.rad * 1.35, 30);
+    const piuAvanti = lista => lista.reduce((m, n) => !m || n.p.z > m.p.z ? n : m, null);
+    const davanti = piuAvanti(nodi.filter(n => n.p.z > 0 && tocca(n)));
+    const dietro = piuAvanti(nodi.filter(n => n.p.z <= 0 && tocca(n)));
+    const sulCentro = centroRete && Math.hypot(centroRete.x - x, centroRete.y - y) < Math.max(centroRete.rad * 1.3, 40);
+    const scelto = davanti ? davanti.r.id : sulCentro ? "chat" : dietro ? dietro.r.id : null;
     if (scelto) { scheda(scelto); nascondiRete(); }
   }
   if (!puntatori.size) inizio = null;

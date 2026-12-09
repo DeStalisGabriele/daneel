@@ -246,10 +246,18 @@
       if (!window.ZXing) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "vendor/zxing.min.js"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
       const Z = window.ZXing, hints = new Map();
       hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
-      scanner = new Z.BrowserMultiFormatReader(hints);
-      await scanner.decodeFromConstraints({video: {facingMode: "environment"}}, v.querySelector("#cbVideo"), (r) => {
+      hints.set(Z.DecodeHintType.TRY_HARDER, true);
+      scanner = new Z.BrowserMultiFormatReader(hints, 100);  // un tentativo ogni 100 ms (prima 500)
+      // risoluzione alta: a 640x480 i codici EAN su iPhone non si leggono
+      await scanner.decodeFromConstraints({video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1080}}}, v.querySelector("#cbVideo"), (r) => {
         if (r && scanner) { const ean = r.getText(); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} chiudi(); apriEan(ean); }
       });
+      // messa a fuoco continua, dove la fotocamera la offre (se iOS non la accetta, non succede nulla)
+      try {
+        const tr = v.querySelector("#cbVideo").srcObject?.getVideoTracks?.()[0];
+        const cap = tr?.getCapabilities?.() || {};
+        if (cap.focusMode?.includes("continuous")) await tr.applyConstraints({advanced: [{focusMode: "continuous"}]});
+      } catch (e) {}
     } catch (e) {
       v.querySelector(".cb-errore").textContent = "La fotocamera non si apre (serve il permesso: Impostazioni → Daneel o Safari → Fotocamera). Puoi scrivere il codice qui sopra.";
     }
