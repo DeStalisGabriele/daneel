@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Request, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -915,6 +915,21 @@ async def novita(authorization: str | None = Header(None)):
         return {"voci": json.loads(NOVITA.read_text())[::-1] if NOVITA.exists() else []}
     except ValueError:
         return {"voci": []}
+
+
+@app.get("/api/viaggio")
+async def viaggio(request: Request, authorization: str | None = Header(None)):
+    """Il link al sito del viaggio (Islanda): serve per aprirlo dal menu. Il codice è nell'unità di sistema del sito, non ripetuto qui."""
+    _controlla(authorization)
+    try:
+        unit = (HOME / ".config/systemd/user/viaggio.service").read_text(encoding="utf-8")
+        tok = next(r.split("VIAGGIO_TOKEN=", 1)[1].strip().strip('"') for r in unit.splitlines() if "VIAGGIO_TOKEN=" in r)
+    except (OSError, StopIteration):
+        raise HTTPException(404, "sito del viaggio non configurato")
+    host = (request.headers.get("host") or "").split(":")[0]
+    if not host or host in ("127.0.0.1", "localhost"):
+        host = "100.78.71.91"
+    return {"url": f"http://{host}:8796/{tok}/"}
 
 
 @app.get("/api/identita")

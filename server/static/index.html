@@ -223,7 +223,7 @@ header .hr .icona { width: 40px; height: 40px; }
 header .indietro { margin-left: 0; width: 46px; height: 46px; background: var(--carta); box-shadow: 0 0 0 1px var(--bordo); }
 header .hc { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
 #testa { width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(180deg, #fff, var(--chip)); box-shadow: 0 6px 18px rgba(20,30,50,.10); display: grid; place-items: center; overflow: hidden; }
-header h1 { flex: none; margin: -12px 0 0; background: var(--carta); border-radius: 22px; padding: 5px 16px 6px; text-align: center; font-size: 15px;
+header h1 { flex: none; margin: -4px 0 0; background: var(--carta); border-radius: 22px; padding: 5px 16px 6px; text-align: center; font-size: 15px;
   box-shadow: 0 0 0 1px var(--bordo), 0 4px 14px rgba(20,30,50,.07); position: relative; line-height: 1.25; }
 header .stato { font-size: 13px; }
 .msg.daneel { background: var(--chip); border: 0; border-radius: 24px; border-bottom-left-radius: 8px; padding: 12px 16px; }
@@ -270,12 +270,12 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
   #schede button[aria-selected="true"] { background: var(--chip); color: var(--testo); }
   #schede .sep { width: 22px; height: 1px; background: var(--bordo); margin: 6px 0; }
   body > footer { margin-bottom: 0 !important; padding-left: max(14px, calc((100% - 760px) / 2)) !important; padding-right: max(14px, calc((100% - 760px) / 2)) !important; }
-  #chat { padding-left: max(14px, calc((100% - 760px) / 2)); padding-right: max(14px, calc((100% - 760px) / 2)); }
+  #chat { padding-top: 64px; padding-left: max(14px, calc((100% - 760px) / 2)); padding-right: max(14px, calc((100% - 760px) / 2)); }
   header { padding-left: 14px; }
   header .hc { display: none; }
   header .hl, header .hr { position: absolute; top: calc(env(safe-area-inset-top) + 10px); }
   header .hl { left: 14px; } header .hr { right: 14px; }
-  #menuBtn { position: fixed; left: 7px; bottom: 10px; top: auto; z-index: 30; background: transparent; border: 0; box-shadow: none; }
+  #menuBtn { position: fixed; left: 3px; bottom: 10px; top: auto; z-index: 30; background: transparent; border: 0; box-shadow: none; }
   html.plancia #pagina { margin-left: 0; }
   html #novita { display: flex !important; position: fixed; left: auto; right: 0; top: 0; bottom: 0; width: 340px; background: var(--carta); border-left: 1px solid var(--bordo); z-index: 5; align-items: stretch; }
   html #novita .foglio { border-radius: 0; max-width: none; max-height: none; height: 100%; padding-top: calc(env(safe-area-inset-top) + 22px); }
@@ -290,7 +290,8 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 .tabN { display: block; }
 .tabN[data-t="appr"], .tabN[data-t="id"] { display: none; }
 @media (min-width: 900px) {
-  .soloMobile { display: none; }
+  .soloMobile, html #novita .sub { display: none; }
+  html #novita .tabN .sub { display: block; }
   html #novita .avgrande small::before { content: "●"; color: #34c759; margin-right: 5px; font-size: 11px; }
   .schedeN { display: flex; gap: 2px; background: var(--chip); border-radius: 999px; padding: 3px; margin: 10px 0 14px; }
   .schedeN button { flex: 1; height: 30px; border-radius: 999px; border: 0; background: transparent; color: var(--tenue); display: grid; place-items: center; cursor: pointer; }
@@ -426,7 +427,7 @@ Object.defineProperty(testo, "placeholder", { set(v) { testo.dataset.placeholder
 function adatta() {
   const vv = window.visualViewport, h = vv ? vv.height : innerHeight;
   const inFondo = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
-  const tastiera = !!vv && (screen.height - vv.height > 220 || innerHeight - vv.height > 120);
+  const tastiera = !!vv && matchMedia("(pointer: coarse)").matches && (screen.height - vv.height > 220 || innerHeight - vv.height > 120);
   document.documentElement.style.setProperty("--alt", h + "px");
   document.documentElement.style.setProperty("--su", (vv && tastiera ? Math.max(0, vv.offsetTop) : 0) + "px");
   document.documentElement.classList.toggle("tastiera", tastiera);
@@ -912,10 +913,16 @@ function apriMenu() {
   const riga = (html, fn, sel) => { const b = document.createElement("button"); b.className = "riga" + (sel ? " sel" : ""); b.innerHTML = html + '<span class="spunta">✓</span>'; b.onclick = () => { chiudiMenu(); fn(); }; menuCorpo.appendChild(b); return b; };
   sez("Schede");
   riga('<span class="ic">' + PACCHI_SVG + '</span><span><b>Pacchi</b><small>Ordini e consegne</small></span>', () => scheda("pacchi"));
+  riga('<span class="ic">' + VIAGGI_SVG + '</span><span><b>Viaggi</b><small>Islanda 2027: itinerario, budget, valigia</small></span>', async () => {
+    const w = window.open("", "_blank");       // si apre subito (il telefono blocca le schede aperte dopo un'attesa), poi prende l'indirizzo
+    try { const r = await api("api/viaggio"); const u = (await r.json()).url; if (w && u) w.location = u; else if (u) location.href = u; else throw 0; }
+    catch (e) { if (w) w.close(); avviso("Non riesco ad aprire il sito del viaggio ora."); }
+  });
   sez("Altro");
   riga('<span class="ic">🔔</span><span><b>Stato e ricerche</b><small>Compiti a orario, attività</small></span>', apriNovita);
   menuEl.classList.add("su"); menuVelo.classList.add("su"); testo.blur();
 }
+const VIAGGI_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5 3 11l1.5-1.5L14 9l4-4a2 2 0 0 1 3 3l-4 4 .5 9.5L16 22l-2.5-7.5-3 3V21l-1.5-.5z"/></svg>`;
 const PACCHI_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/></svg>`;
 { const pn = document.getElementById("piuNuova"); pn.onclick = () => $("#nuova").click(); pn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pn.click(); } }; }
 $("#menuBtn").onclick = apriMenu; menuVelo.onclick = chiudiMenu;

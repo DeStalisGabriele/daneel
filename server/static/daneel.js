@@ -171,20 +171,30 @@
         el("ellipse", {cx: x + 12, cy: 226, rx: 14, ry: 15, style: "fill:var(--dn-arti,#ecdfc8)"}, g);
         el("ellipse", {cx: x + (x < 100 ? 22 : 2), cy: 222, rx: 5.5, ry: 8, style: "fill:var(--dn-arti,#ecdfc8)"}, g);
         el("ellipse", {cx: x + 12, cy: 190, rx: 11, ry: 9, fill: "#8a6a44", opacity: .12}, g);      // ombra dove il braccio esce dal corpo
+        el("circle", {cx: x + 12, cy: 176, r: 10, fill: "#8f9db4"}, g); el("circle", {cx: x + 12, cy: 176, r: 4, fill: "#6d7b93"}, g);   // giunto della spalla
         if (ricco) { el("rect", {x, y: 168, width: 24, height: 62, rx: 12, fill: pelliccia, opacity: .62}, g); el("ellipse", {cx: x + 12, cy: 226, rx: 14, ry: 15, fill: pelliccia, opacity: .62}, g); }
       }
       el("ellipse", {cx: 100, cy: 205, rx: 56, ry: 52, fill: gTesta, ...(conPelo ? {filter: conPelo} : {})}, fisico);
       el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, fill: gPancia, opacity: .9}, fisico);
       if (ricco) el("ellipse", {cx: 100, cy: 205, rx: 56, ry: 52, fill: pelliccia, opacity: .68}, fisico);
-      el("ellipse", {cx: 100, cy: 170, rx: 40, ry: 14, fill: gOmbraMento}, fisico);                  // l'ombra della testa sul petto
+      el("ellipse", {cx: 100, cy: 170, rx: 40, ry: 14, fill: gOmbraMento}, fisico);
+      el("rect", {x: 78, y: 158, width: 44, height: 16, rx: 6, fill: "#8f9db4"}, fisico);                  // collo a anelli
+      for (const y of [162, 167]) el("path", {d: `M80 ${y} h40`, stroke: "#5f6d85", "stroke-width": 1.4, opacity: .55}, fisico);
+      el("rect", {x: 76, y: 184, width: 48, height: 40, rx: 12, fill: "#8f9db4", opacity: .42}, fisico);    // pannello sul petto
+      el("rect", {x: 76, y: 184, width: 48, height: 40, rx: 12, fill: "none", stroke: "#ffffff", "stroke-opacity": .5, "stroke-width": 1.4}, fisico);
+      for (const y of [208, 213, 218]) el("path", {d: `M88 ${y} h24`, stroke: "#5f6d85", "stroke-width": 1.6, "stroke-linecap": "round", opacity: .5}, fisico);
+      for (const [x, y] of [[82, 190], [118, 190], [82, 218], [118, 218]]) el("circle", {cx: x, cy: y, r: 1.7, fill: "#5f6d85", opacity: .7}, fisico);                  // l'ombra della testa sul petto
       for (const [x, y, r] of [[70, 196, -20], [128, 200, 18], [84, 234, 8], [118, 232, -10]])
         el("path", {d: `M${x} ${y} q4 -6 8 0`, stroke: "#d9cbb2", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round", transform: `rotate(${r} ${x} ${y})`}, fisico);
       ledPetto = el("circle", {cx: 100, cy: 196, r: 5, fill: fig.occhi, filter: `url(#${id}g)`}, fisico);
     }
     const dietro = el("g", {}, corpo);           // accessori dietro la testa (antenna, foglie, piuma)
     const orecchie = el("g", {fill: "#e2d5bf"}, corpo);
-    el("rect", {x: 22, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
-    el("rect", {x: 162, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
+    for (const cx of [24, 176]) {                 // cuffie metalliche: il tratto da robot
+      el("rect", {x: cx - 11, y: 84, width: 22, height: 38, rx: 10, fill: "#8f9db4"}, orecchie);
+      el("rect", {x: cx - 11, y: 84, width: 22, height: 38, rx: 10, fill: "none", stroke: "#ffffff", "stroke-opacity": .45, "stroke-width": 1.6}, orecchie);
+      el("circle", {cx, cy: 103, r: 5, fill: "#6d7b93"}, orecchie); el("circle", {cx: cx - 1, cy: 102, r: 1.6, fill: "#d6deea"}, orecchie);
+    }
     el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: gTesta, ...(conPelo ? {filter: conPelo} : {})}, corpo);
     if (ricco) el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: pelliccia, opacity: .68}, corpo);
     el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: gBordo, opacity: .55}, corpo);   // luce di taglio sul bordo
@@ -192,9 +202,10 @@
     el("rect", {x: 36, y: 128, width: 128, height: 36, rx: 30, fill: "#7a5a38", opacity: .08}, corpo);   // sotto il mento un filo più scuro
     const sopra = el("g", {}, corpo);            // accessori sulla testa (cappello, fascia del calendario)
     const luce = fig.disegna({dietro, sopra, el, id, clipTesta: `url(#${id}t)`});
-    el("rect", {x: 42, y: 62, width: 116, height: 72, rx: 36, fill: "#8a6a44", opacity: .2}, corpo);                 // il bordo del cappuccio attorno al viso
-    if (ricco) el("rect", {x: 42, y: 62, width: 116, height: 72, rx: 36, fill: pelliccia, opacity: .5}, corpo);
-    el("rect", {x: 48, y: 68, width: 104, height: 60, rx: 30, style: "fill:var(--dn-viso,#fbefe2)"}, corpo);
+    el("rect", {x: 41, y: 61, width: 118, height: 74, rx: 37, fill: "#8f9db4"}, corpo);                 // cornice metallica attorno al viso
+    el("rect", {x: 41, y: 61, width: 118, height: 74, rx: 37, fill: "none", stroke: "#ffffff", "stroke-opacity": .55, "stroke-width": 1.8}, corpo);
+    for (const x of [52, 148]) el("circle", {cx: x, cy: 53, r: 2.6, fill: "#8f9db4"}, corpo);                   // viti sulla fronte
+        el("rect", {x: 48, y: 68, width: 104, height: 60, rx: 30, style: "fill:var(--dn-viso,#fbefe2)"}, corpo);
     el("rect", {x: 48, y: 68, width: 104, height: 60, rx: 30, fill: gInterno}, corpo);                         // ombra morbida dentro il cappuccio
     const visiera = el("g", {"clip-path": `url(#${id}c)`}, corpo);
     const scansione = el("rect", {x: 0, y: 70, width: 14, height: 54, fill: fig.occhi, opacity: 0}, visiera);
