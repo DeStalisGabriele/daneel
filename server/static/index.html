@@ -108,13 +108,14 @@ html.tastiera footer { padding-bottom: 8px; }
   color: var(--testo); font-size: 10.5px; font-weight: 600; letter-spacing: .01em; transition: background .2s, color .2s; }
 #schede button svg { width: 24px; height: 24px; }
 #schede button[aria-selected="true"] { color: var(--accento); background: color-mix(in srgb, var(--testo) 11%, transparent); }
-#schede { display: none; }
+html.tastiera #schede { display: none; }
 /* la chat lascia lo spazio della pillola sotto la barra di scrittura */
-body > footer { margin-bottom: 0; }
+body > footer { margin-bottom: calc(66px + max(10px, env(safe-area-inset-bottom))); }
 html.tastiera body > footer { margin-bottom: 0; }
 footer { padding-bottom: 10px !important; }
 html.tastiera footer { padding-bottom: 8px !important; }
 /* La rete: schermata iniziale. Chat al centro, un nodo per scheda; si ruota col dito, si zooma a pizzico. */
+#rete, .indietro, header .indietro, #tornaPlancia { display: none !important; }
 #rete { position: fixed; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--tinta, var(--accento)) 24%, var(--sfondo)), var(--sfondo) 74%);
   transition: opacity .25s; touch-action: none; user-select: none; -webkit-user-select: none; }
 #rete.nascosta { opacity: 0; pointer-events: none; }
@@ -255,6 +256,12 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 #novita .voce { border-top: .5px solid var(--bordo); padding: 11px 0; }
 #novita .voce b { display: block; font-size: 15px; } #novita .voce small { color: var(--tenue); font-size: 12px; }
 #novita .voce p { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; }
+#novita .tit { margin: 16px 0 2px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); }
+#novita .riga { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#novita .riga .quando { font-size: 13px; color: var(--accento); font-weight: 600; white-space: nowrap; }
+#testa { cursor: pointer; }
+#novita .pers { display: grid; gap: 10px; } #novita .pers input { padding: 11px 14px; border-radius: 999px; border: 1px solid var(--bordo); background: var(--sfondo); color: var(--testo); font-size: 15px; }
+#novita .colori { display: flex; gap: 12px; } #novita .colore { width: 38px; height: 38px; border-radius: 50%; border: 0; } #novita .colore.sel { outline: 3px solid var(--accento); outline-offset: 2px; }
 #novita .chiudi { width: 100%; margin-top: 10px; padding: 12px; border-radius: 999px; background: var(--chip); font-weight: 600; }
 </style>
 </head>
@@ -438,20 +445,30 @@ function md(t) {
 
 // ---------- Interfaccia ----------
 function giu() { chat.scrollTop = chat.scrollHeight; }
+const TEMI = {avorio: ["Avorio", "#f3ebdb", "#e2d5bf", "#ecdfc8", "#faf5ea"], corallo: ["Corallo", "#f9d9d0", "#efbfb2", "#f3cbbf", "#fdeee9"], menta: ["Menta", "#d9f0e4", "#bde0cf", "#c9e8d8", "#eefaf3"],
+  denim: ["Denim", "#d5e0f3", "#b7c8e6", "#c4d3ec", "#eaf0fa"], antracite: ["Antracite", "#555b69", "#434855", "#4c5260", "#666c7b"]};
+function applicaTema() {
+  let t = "avorio", n = "Daneel";
+  try { t = localStorage.getItem("daneel-tema") || "avorio"; n = (localStorage.getItem("daneel-nome") || "Daneel").slice(0, 16); } catch (e) {}
+  const c = TEMI[t] || TEMI.avorio, st = document.documentElement.style;
+  st.setProperty("--dn-testa", c[1]); st.setProperty("--dn-orecchie", c[2]); st.setProperty("--dn-arti", c[3]); st.setProperty("--dn-pancia", c[4]);
+  return n;
+}
+let NOME = applicaTema();
 const FRASI = ["<b>controlla le mail</b> mentre studi", "<b>segue i tuoi allenamenti</b> mentre dormi", "<b>tiene i conti</b> mentre vivi", "<b>cerca i voli</b> mentre lavori", "<b>ricorda tutto</b> mentre ti concentri", "<b>prepara il viaggio</b> mentre sogni"];
 let fraseT = null;
 function vuoto() {
   const a = info(agente);
   chat.innerHTML = `<div class="vuoto"><div class="grande"></div>
     <div class="sotto">Ciao Gabriele</div>
-    <h2 class="grande-titolo" id="frase">Daneel ${FRASI[0]}</h2>
+    <h2 class="grande-titolo" id="frase">${esc(NOME)} ${FRASI[0]}</h2>
     ${a.id === "daneel" ? "" : `<div>${a.emoji} Ci pensa il ${a.nome}.</div>`}
     <div class="esempi">${a.esempi.map(e => `<button>${esc(e)}</button>`).join("")}</div></div>`;
   chat.querySelectorAll(".esempi button").forEach(b => b.onclick = () => { testo.value = b.textContent; aggiornaInvia(); manda(); });
   grande = creaDaneel(chat.querySelector(".grande"), {dimensione: 150, segui: true, corpo: true});
   grande.umore(piccolo.stato);
   clearInterval(fraseT); let fi = 0;
-  const fe = $("#frase"); if (fe) { fe.innerHTML = "Daneel " + FRASI[0]; fraseT = setInterval(() => { const x = $("#frase"); if (!x) return clearInterval(fraseT); fi = (fi + 1) % FRASI.length; x.innerHTML = "Daneel " + FRASI[fi]; }, 3600); }
+  const fe = $("#frase"); if (fe) { fe.innerHTML = esc(NOME) + " " + FRASI[0]; fraseT = setInterval(() => { const x = $("#frase"); if (!x) return clearInterval(fraseT); fi = (fi + 1) % FRASI.length; x.innerHTML = esc(NOME) + " " + FRASI[fi]; }, 3600); }
 }
 function aggiungiMsg(m) {
   if (chat.querySelector(".vuoto")) chat.innerHTML = "";
@@ -825,8 +842,8 @@ async function caricaNovita() {
   try { const r = await api("api/novita"); if (r.ok) { novitaVoci = (await r.json()).voci || []; segnaNovita(); } } catch (e) {}
 }
 function apriNovita() {
-  novitaFoglio.innerHTML = `<h2>Novità</h2><p class="sub">Quello che Daneel ha fatto o trovato da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
-    <div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><div id="elencoN"></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
+  novitaFoglio.innerHTML = `<h2>Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
+    <div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Attività</h3><div id="elencoN"></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
   const el = $("#elencoN");
   if (!novitaVoci.length) el.innerHTML = '<p class="sub">Ancora niente.</p>';
   for (const v of novitaVoci) {
@@ -835,6 +852,25 @@ function apriNovita() {
     d.innerHTML = `<b>${esc(v.titolo || (info(v.agente).emoji + " " + info(v.agente).nome))}</b><small>${quando}</small><p>${esc(v.testo)}</p>`;
     el.appendChild(d);
   }
+  const tra = t => { const m = Math.round((t * 1000 - Date.now()) / 60000); return m < 1 ? "a momenti" : m < 60 ? `tra ${m} min` : m < 1440 ? `tra ${Math.round(m / 60)} h` : `tra ${Math.round(m / 1440)} g`; };
+  const fa = t => { const m = Math.round((Date.now() - t * 1000) / 60000); return m < 60 ? `${m} min fa` : m < 1440 ? `${Math.round(m / 60)} h fa` : `${Math.round(m / 1440)} g fa`; };
+  api("api/programmati").then(r => r.json()).then(d => {
+    const p = $("#progN"); if (!p) return; p.innerHTML = "";
+    if (!d.voci.length) p.innerHTML = '<p class="sub">Nessun compito a orario.</p>';
+    for (const v of d.voci) {
+      const r = document.createElement("div"); r.className = "voce riga";
+      r.innerHTML = `<span><b>${esc(v.nome)}</b><small>${v.ultimo ? "ultima volta " + fa(v.ultimo) : "mai partito"}${v.ok ? "" : " · ⚠️ non è andato a buon fine"}</small></span><span class="quando">${v.prossimo ? tra(v.prossimo) : "—"}</span>`;
+      p.appendChild(r);
+    }
+  }).catch(() => { const p = $("#progN"); if (p) p.innerHTML = '<p class="sub">Non riesco a leggerli ora.</p>'; });
+  const col = $("#persColori");
+  for (const [k, v] of Object.entries(TEMI)) {
+    const b = document.createElement("button"); b.className = "colore"; b.title = v[0]; b.style.background = v[1]; b.style.boxShadow = `inset 0 0 0 3px ${v[2]}`;
+    b.onclick = () => { try { localStorage.setItem("daneel-tema", k); } catch (e) {} applicaTema(); col.querySelectorAll(".colore").forEach(x => x.classList.toggle("sel", x === b)); };
+    try { if ((localStorage.getItem("daneel-tema") || "avorio") === k) b.classList.add("sel"); } catch (e) {}
+    col.appendChild(b);
+  }
+  $("#persNome").addEventListener("change", e => { const v = e.target.value.trim().slice(0, 16) || "Daneel"; try { localStorage.setItem("daneel-nome", v); } catch (x) {} NOME = v; $("#nome").textContent = v; });
   const chiudi = () => novitaEl.classList.remove("su");
   $("#chiudiN").onclick = chiudi; novitaEl.onclick = e => { if (e.target === novitaEl) chiudi(); };
   const vai = async () => {
@@ -847,7 +883,19 @@ function apriNovita() {
   segnaNovita(); novitaEl.classList.add("su");
 }
 $("#novitaBtn").onclick = apriNovita;
+$("#testa").addEventListener("click", apriNovita);   // toccando l'avatar in testata si apre lo stato: programmati e attività
 caricaNovita(); setInterval(caricaNovita, 60000);
+// Lo stato nell'avatar: mentre una ricerca in background è in corso Daneel "pensa" e l'etichetta lo dice; quando finisce festeggia.
+let ricercheN = 0;
+async function seguiAttivita() {
+  try {
+    const r = await api("api/attivita"); if (!r.ok) return;
+    const n = (await r.json()).ricerche || 0, prima = ricercheN; ricercheN = n;
+    if (n && !occupato) { setStato(n === 1 ? "cerca in background…" : `${n} ricerche in background…`); umore("pensa"); }
+    else if (prima && !n) { caricaNovita(); carica(); if (!occupato) { umore("felice", 3500); setStato(statoPronto()); } }
+  } catch (e) {}
+}
+setInterval(seguiAttivita, 7000);
 
 // Su iPhone funzionano solo dall'app aggiunta alla schermata Home, e il permesso si chiede toccando la campanella.
 const SVG_CAMP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
@@ -968,7 +1016,10 @@ function scheda(id) {
   try { localStorage.setItem("daneel-scheda", id); } catch (e) {}
 }
 // La pillola delle schede galleggia sopra la Plancia: le si dice quanto copre in basso, così i fogli non ci finiscono sotto.
-function spazioBarra() {}   // la pillola non c'è più (c'è la rete): i fogli usano la barra Home di iOS
+function spazioBarra() {
+  const p = document.querySelector("#schede .pillola"); if (!p || !pagina.contentWindow) return;
+  try { pagina.contentWindow.postMessage({tipo: "spazio", basso: innerHeight - p.getBoundingClientRect().top}, location.origin); } catch (e) {}
+}
 pagina.addEventListener("load", spazioBarra); addEventListener("resize", spazioBarra);
 document.querySelectorAll("#schede button").forEach(b => b.onclick = () => scheda(b.dataset.scheda));
 // La Plancia chiede di scrivere a Daneel (scheda Cibo, "Descrivi a Daneel"): si va in chat con il testo pronto.
@@ -979,7 +1030,9 @@ addEventListener("message", e => {
   const r = document.createRange(); r.selectNodeContents(testo); r.collapse(false);
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
 });
-scheda("chat");
+{ let s0 = "chat"; try { s0 = localStorage.getItem("daneel-scheda") || "chat"; } catch (e) {}
+  if (location.search) s0 = "chat";   // aperta da una notifica: si va alla chat
+  scheda(["chat", "oggi", "salute", "cibo", "soldi", "pacchi"].includes(s0) ? s0 : "chat"); }
 // ---------- La rete delle schede ----------
 // Schermata iniziale: Chat al centro (la mascotte), un nodo per scheda su una sfera. Niente librerie: proiezione 3D a mano su canvas.
 const RETE = [
@@ -1177,9 +1230,9 @@ function fineTocco(e) {
   if (!puntatori.size) inizio = null;
 }
 rete.addEventListener("pointerup", fineTocco); rete.addEventListener("pointercancel", fineTocco);
-if (!location.search) mostraRete(true);   // all'avvio la rete; da una notifica si va dritti alla chat
 
 creaDaneel($("#testaAccesso"), {dimensione: 110, segui: true});
+$("#nome").textContent = NOME;
 umore(umoreBase());
 avviaNotifiche(); aggiornaInvia();
 carica();

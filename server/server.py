@@ -920,6 +920,41 @@ async def novita(authorization: str | None = Header(None)):
 _ricerche: set = set()
 
 
+@app.get("/api/attivita")
+async def attivita(authorization: str | None = Header(None)):
+    """Quante ricerche in background sono in corso: l'avatar lo mostra (cerca…) e poi festeggia quando finiscono."""
+    _controlla(authorization)
+    return {"ricerche": len(_ricerche)}
+
+
+@app.get("/api/programmati")
+async def programmati(authorization: str | None = Header(None)):
+    """I compiti a orario del server (timer di systemd): quando girano la prossima volta, quando sono girati, se l'ultima volta è andata male."""
+    _controlla(authorization)
+    async def esegui(*a):
+        p = await asyncio.create_subprocess_exec(*a, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        o, _ = await asyncio.wait_for(p.communicate(), 10)
+        return o.decode("utf-8", "replace")
+    try:
+        timer = json.loads(await esegui("systemctl", "--user", "list-timers", "--all", "--output=json"))
+    except Exception:
+        return {"voci": []}
+    timer = [t for t in timer if not t["unit"].startswith("snap.")]
+    esiti = {}
+    try:
+        blocchi = (await esegui("systemctl", "--user", "show", "-p", "Id,Result", *[t["activates"] for t in timer])).split("\n\n")
+        for b in blocchi:
+            d = dict(r.split("=", 1) for r in b.splitlines() if "=" in r)
+            if "Id" in d:
+                esiti[d["Id"]] = d.get("Result", "")
+    except Exception:
+        pass
+    voci = [{"nome": t["unit"].removesuffix(".timer").replace("-", " "), "prossimo": t["next"] / 1e6 if t.get("next") else 0,
+             "ultimo": t["last"] / 1e6 if t.get("last") else 0, "ok": esiti.get(t["activates"], "success") in ("success", "")} for t in timer]
+    return {"voci": sorted(voci, key=lambda v: v["prossimo"] or 9e18)}
+
+
+
 @app.post("/api/ricerca")
 async def ricerca(dati: dict, authorization: str | None = Header(None)):
     """Una ricerca affidata a Daneel in background: lavora a parte e, quando ha trovato, scrive in chat e manda la notifica."""

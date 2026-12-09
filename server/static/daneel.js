@@ -120,22 +120,22 @@
     let bracciaSx = null, bracciaDx = null, ledPetto = null;
     if (intero) {                                // il corpo: pancia morbida, braccia che si muovono, piedini, una lucina sul petto (il tratto di Daneel)
       const fisico = el("g", {}, corpo);
-      el("ellipse", {cx: 80, cy: 252, rx: 22, ry: 11, fill: "#e6d9c2"}, fisico);
-      el("ellipse", {cx: 120, cy: 252, rx: 22, ry: 11, fill: "#e6d9c2"}, fisico);
+      el("ellipse", {cx: 80, cy: 252, rx: 22, ry: 11, style: "fill:var(--dn-orecchie,#e2d5bf)"}, fisico);
+      el("ellipse", {cx: 120, cy: 252, rx: 22, ry: 11, style: "fill:var(--dn-orecchie,#e2d5bf)"}, fisico);
       bracciaSx = el("g", {}, fisico); bracciaDx = el("g", {}, fisico);
-      el("rect", {x: 36, y: 168, width: 24, height: 62, rx: 12, fill: "#ecdfc8"}, bracciaSx);
-      el("rect", {x: 140, y: 168, width: 24, height: 62, rx: 12, fill: "#ecdfc8"}, bracciaDx);
-      el("ellipse", {cx: 100, cy: 205, rx: 54, ry: 50, fill: "#f3ebdb"}, fisico);
-      el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, fill: "#faf5ea", opacity: .95}, fisico);
+      el("rect", {x: 36, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, bracciaSx);
+      el("rect", {x: 140, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, bracciaDx);
+      el("ellipse", {cx: 100, cy: 205, rx: 54, ry: 50, style: "fill:var(--dn-testa,#f3ebdb)"}, fisico);
+      el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, style: "fill:var(--dn-pancia,#faf5ea)", opacity: .95}, fisico);
       for (const [x, y, r] of [[70, 196, -20], [128, 200, 18], [84, 234, 8], [118, 232, -10]])
         el("path", {d: `M${x} ${y} q4 -6 8 0`, stroke: "#d9cbb2", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round", transform: `rotate(${r} ${x} ${y})`}, fisico);
       ledPetto = el("circle", {cx: 100, cy: 196, r: 5, fill: fig.occhi, filter: `url(#${id}g)`}, fisico);
     }
     const dietro = el("g", {}, corpo);           // accessori dietro la testa (antenna, foglie, piuma)
     const orecchie = el("g", {fill: "#e2d5bf"}, corpo);
-    el("rect", {x: 22, y: 88, width: 16, height: 30, rx: 7}, orecchie);
-    el("rect", {x: 162, y: 88, width: 16, height: 30, rx: 7}, orecchie);
-    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46, fill: "#f3ebdb"}, corpo);
+    el("rect", {x: 22, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
+    el("rect", {x: 162, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
+    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46, style: "fill:var(--dn-testa,#f3ebdb)"}, corpo);
     el("rect", {x: 40, y: 46, width: 60, height: 16, rx: 8, fill: "#ffffff", opacity: .55}, corpo); // riflesso
     const sopra = el("g", {}, corpo);            // accessori sulla testa (cappello, fascia del calendario)
     const luce = fig.disegna({dietro, sopra, el, id, clipTesta: `url(#${id}t)`});
@@ -193,7 +193,7 @@
         s.prossimoBlink -= 16;
         if (s.prossimoBlink < 0) { s.palpebre = 0; s.prossimoBlink = 2800 + Math.random() * 3500; }
       }
-      s.palpebre = Math.min(1, s.palpebre + (fermo ? 1 : 0.14));
+      s.palpebre = Math.min(1, s.palpebre + (fermo ? 1 : 0.1));
 
       // sguardo: verso il dito (se recente), in alto a destra quando pensa, altrimenti vaga piano
       let gx = 0, gy = 0;
@@ -203,7 +203,7 @@
         const dx = dito.x - cx, dy = dito.y - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
         gx = dx / d * 7 * k; gy = dy / d * 5 * k;
       } else if (!fermo) { gx = Math.sin(t * .5) * 2.5; gy = Math.sin(t * .37) * 1; }
-      s.sguardo.x += (gx - s.sguardo.x) * .15; s.sguardo.y += (gy - s.sguardo.y) * .15;
+      s.sguardo.x += (gx - s.sguardo.x) * .09; s.sguardo.y += (gy - s.sguardo.y) * .09;
 
       // occhi
       const ry = m === "ascolta" ? 13 : m === "confuso" ? 7 : m === "dorme" ? 1.6 : 11;
@@ -258,9 +258,9 @@
       let sy = 1, sx = 1, dy = 0, rot = 0;
       if (!fermo) {
         const lento = m === "dorme" ? .55 : 1;
-        const respiro = Math.sin(t * 2.2 * lento) * .025;
+        const respiro = Math.sin(t * 1.6 * lento) * .022;
         sx = 1 + respiro; sy = 1 - respiro;
-        dy = Math.sin(t * 1.1 * lento) * 4.5;                       // galleggia piano, come in un respiro lungo
+        dy = Math.sin(t * 0.8 * lento) * 4.5;                       // galleggia piano, come in un respiro lungo
         rot = m === "pensa" ? Math.sin(t * 2.4) * 4 : Math.sin(t * .7) * 1.5;
         if (m === "felice") dy -= Math.abs(Math.sin(t * 7)) * 6;
         if (s.salto > 0) { dy -= Math.sin(s.salto * Math.PI) * 16; sy += Math.sin(s.salto * Math.PI * 2) * .06; s.salto = Math.max(0, s.salto - .045); }
@@ -273,15 +273,16 @@
         const fase = fermo ? 0 : Math.sin(t * 2.2);
         let a1 = 4 + fase * 2.5, a2 = -4 - fase * 2.5;
         if (!fermo) {
-          if (m === "parla") { a1 = 10 + Math.sin(t * 5) * 9; a2 = -10 - Math.sin(t * 4.2 + 1) * 9; }
+          if (m === "parla") { a1 = 10 + Math.sin(t * 3.2) * 9; a2 = -10 - Math.sin(t * 2.7 + 1) * 9; }
           else if (m === "pensa") { a2 = -128 + Math.sin(t * 3) * 3; }
-          else if (m === "felice") { a1 = 150 + Math.sin(t * 9) * 8; a2 = -150 - Math.sin(t * 9) * 8; }
+          else if (m === "felice") { a1 = 150 + Math.sin(t * 5) * 8; a2 = -150 - Math.sin(t * 5) * 8; }
           else if (m === "ascolta") { a1 = 12; a2 = -12; }
           else if (m === "dorme") { a1 = 2; a2 = -2; }
-          if (s.saluto > 0) { a1 = 155 + Math.sin(t * 16) * 18; s.saluto = Math.max(0, s.saluto - .012); }
+          if (s.saluto > 0) { a1 = 155 + Math.sin(t * 9) * 16; s.saluto = Math.max(0, s.saluto - .008); }
         }
-        bracciaSx.setAttribute("transform", `rotate(${(a1).toFixed(1)} 48 172)`);
-        bracciaDx.setAttribute("transform", `rotate(${(a2).toFixed(1)} 152 172)`);
+        s.a1 = (s.a1 ?? a1) + (a1 - (s.a1 ?? a1)) * .09; s.a2 = (s.a2 ?? a2) + (a2 - (s.a2 ?? a2)) * .09;   // le braccia ci arrivano piano, senza scatti
+        bracciaSx.setAttribute("transform", `rotate(${s.a1.toFixed(1)} 48 172)`);
+        bracciaDx.setAttribute("transform", `rotate(${s.a2.toFixed(1)} 152 172)`);
         ledPetto.setAttribute("opacity", (m === "dorme" ? .25 : m === "pensa" ? .55 + .45 * Math.sin(t * 7) : .95).toFixed(2));
       }
       corpo.setAttribute("transform", `translate(100 ${PERNO + dy}) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-100 -${PERNO})`);
