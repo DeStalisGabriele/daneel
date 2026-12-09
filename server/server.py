@@ -917,6 +917,19 @@ async def novita(authorization: str | None = Header(None)):
         return {"voci": []}
 
 
+@app.get("/api/identita")
+async def identita(authorization: str | None = Header(None)):
+    """Solo lettura: la personalità (CLAUDE.md) e ciò che Daneel sa di Gabriele (wiki/persone/Gabriele.md), per le due carte nel pannello."""
+    _controlla(authorization)
+    base = HOME / "claude-mind"
+    def leggi(rel):
+        try:
+            return (base / rel).read_text(encoding="utf-8")[:20000]
+        except OSError:
+            return ""
+    return {"anima": leggi("CLAUDE.md"), "memoria": leggi("wiki/persone/Gabriele.md")}
+
+
 _ricerche: set = set()
 
 

@@ -269,8 +269,6 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
   #schede button:hover, #schede .piu:hover { color: var(--testo); }
   #schede button[aria-selected="true"] { background: var(--chip); color: var(--testo); }
   #schede .sep { width: 22px; height: 1px; background: var(--bordo); margin: 6px 0; }
-  html #barraSx { display: block; }
-  #barraAvatar { position: fixed; left: 8px; top: 10px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--chip); z-index: 25; display: grid; place-items: center; }
   body > footer { margin-bottom: 0 !important; padding-left: max(14px, calc((100% - 760px) / 2)) !important; padding-right: max(14px, calc((100% - 760px) / 2)) !important; }
   #chat { padding-left: max(14px, calc((100% - 760px) / 2)); padding-right: max(14px, calc((100% - 760px) / 2)); }
   header { padding-left: 14px; }
@@ -288,7 +286,29 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
   #accesso { left: 0; right: 0; }
 }
 #novita .avgrande { display: none; }
-#barraSx, #schede .sep, #schede .piu { display: none; }
+.schedeN { display: none; }
+.tabN { display: block; }
+.tabN[data-t="appr"], .tabN[data-t="id"] { display: none; }
+@media (min-width: 900px) {
+  .soloMobile { display: none; }
+  html #novita .avgrande small::before { content: "●"; color: #34c759; margin-right: 5px; font-size: 11px; }
+  .schedeN { display: flex; gap: 2px; background: var(--chip); border-radius: 999px; padding: 3px; margin: 10px 0 14px; }
+  .schedeN button { flex: 1; height: 30px; border-radius: 999px; border: 0; background: transparent; color: var(--tenue); display: grid; place-items: center; cursor: pointer; }
+  .schedeN button svg { width: 17px; height: 17px; }
+  .schedeN button.sel { background: var(--carta); color: var(--testo); box-shadow: 0 0 0 1px var(--bordo); }
+  .tabN { display: none; } .tabN.sel { display: block; }
+  .vuoto { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 26px 10px; color: var(--tenue); }
+  .vuoto svg { width: 26px; height: 26px; } .vuoto b { color: var(--testo); font-size: 14px; } .vuoto span { font-size: 12.5px; }
+  .carte { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+  .carta { aspect-ratio: 4/5; border: 0; border-radius: 16px; padding: 12px; text-align: left; color: #fff; display: grid; align-content: space-between; cursor: pointer; font: inherit; }
+  .carta b { font-size: 13px; letter-spacing: .08em; } .carta small { opacity: .8; font-size: 11px; } .carta span { font-size: 11px; opacity: .85; font-family: ui-monospace, monospace; }
+  .c-anima { background: linear-gradient(150deg, #b3263e, #e0475f); } .c-mem { background: linear-gradient(150deg, #2a3fa8, #5c78e6); }
+}
+.docVelo { position: fixed; inset: 0; background: rgba(10,14,24,.5); z-index: 60; display: grid; place-items: center; padding: 20px; }
+.doc { background: var(--carta); color: var(--testo); border-radius: 16px; width: min(680px, 100%); max-height: 84vh; display: grid; grid-template-rows: auto 1fr auto; padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.docT { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; } .docT button { background: none; border: 0; color: var(--tenue); font-size: 26px; cursor: pointer; }
+.doc pre { overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, monospace; margin: 0; }
+#schede .sep, #schede .piu { display: none; }
 @media (min-width: 900px) { #schede .sep, #schede .piu { display: grid; } #schede .sep { display: block; } }
 /* novità */
 #novitaBtn { position: relative; }
@@ -375,7 +395,6 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
   <div class="sep" aria-hidden="true"></div>
   <div class="piu" id="piuNuova" role="button" tabindex="0" title="Nuova chat" aria-label="Nuova chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg></div>
 </div></nav>
-<div id="barraSx"><div id="barraAvatar" aria-hidden="true"></div></div>
 <div id="accesso">
   <span id="testaAccesso"></span>
   <h2 style="margin:0">Daneel</h2>
@@ -898,8 +917,7 @@ function apriMenu() {
   menuEl.classList.add("su"); menuVelo.classList.add("su"); testo.blur();
 }
 const PACCHI_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/></svg>`;
-{ const pn = document.getElementById("piuNuova"); pn.onclick = () => $("#nuova").click(); pn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pn.click(); } };
-  if (matchMedia("(min-width: 900px)").matches) creaDaneel(document.getElementById("barraAvatar"), {dimensione: 34, busto: true, corpo: true}); }
+{ const pn = document.getElementById("piuNuova"); pn.onclick = () => $("#nuova").click(); pn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pn.click(); } }; }
 $("#menuBtn").onclick = apriMenu; menuVelo.onclick = chiudiMenu;
 
 // ---------- Novità: tutto quello che arriva da solo, e le ricerche in background ----------
@@ -914,8 +932,8 @@ async function caricaNovita() {
   try { const r = await api("api/novita"); if (r.ok) { novitaVoci = (await r.json()).voci || []; segnaNovita(); } } catch (e) {}
 }
 function apriNovita() {
-  novitaFoglio.innerHTML = `<div class="avgrande"><div id="avGrande"></div><b>${esc(NOME)}</b><small id="avStato"></small></div><h2>Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
-    <div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Attività</h3><div id="elencoN"></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
+  novitaFoglio.innerHTML = `<div class="avgrande"><div id="avGrande"></div><b>${esc(NOME)}</b><small id="avStato"></small></div><h2 class="soloMobile">Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
+    <div class="schedeN" role="tablist"><button data-t="att" class="sel" aria-label="Attività"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button data-t="appr" aria-label="Approvazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button><button data-t="id" aria-label="Identità"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0-3 1-5 3-6M9 21c-3 0-5-2-5-6 0-5 4-9 8-9s8 4 8 9c0 3-1 5-3 5s-2-1-2-3"/></svg></button></div><div class="tabN sel" data-t="att"><div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Oggi</h3><div id="elencoN"></div></div><div class="tabN" data-t="appr"><div class="vuoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Approvazioni</b><span>Ancora nessuna approvazione. Quando Daneel ha bisogno di un sì (una mail da inviare, una spesa) la trovi qui.</span></div></div><div class="tabN" data-t="id"><div class="carte"><button class="carta c-anima" data-k="anima"><b>ANIMA</b><small>personalità</small><span>CLAUDE.md</span></button><button class="carta c-mem" data-k="memoria"><b>MEMORIA</b><small>cosa sa di te</small><span>Gabriele.md</span></button></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
   const el = $("#elencoN");
   if (!novitaVoci.length) el.innerHTML = '<p class="sub">Ancora niente.</p>';
   for (const v of novitaVoci) {
@@ -938,6 +956,18 @@ function apriNovita() {
   if (matchMedia("(min-width: 900px)").matches) {          // sul computer il pannello è sempre aperto: qui c'è la mascotte grande
     avGrande = creaDaneel($("#avGrande"), {dimensione: 150, segui: true, corpo: true}); avGrande.umore(piccolo.stato); $("#avStato").textContent = statoEl.textContent;
   }
+  novitaFoglio.querySelectorAll(".schedeN button").forEach(b => b.onclick = () => {
+    novitaFoglio.querySelectorAll(".schedeN button").forEach(x => x.classList.toggle("sel", x === b));
+    novitaFoglio.querySelectorAll(".tabN").forEach(x => x.classList.toggle("sel", x.dataset.t === b.dataset.t));
+  });
+  novitaFoglio.querySelectorAll(".carta").forEach(c => c.onclick = async () => {
+    let d = {}; try { d = await (await api("api/identita")).json(); } catch (e) {}
+    const f = document.createElement("div"); f.className = "docVelo";
+    f.innerHTML = `<div class="doc"><div class="docT"><b>${c.dataset.k === "anima" ? "Anima · CLAUDE.md" : "Memoria · Gabriele.md"}</b><button aria-label="Chiudi">×</button></div><pre></pre><p class="sub">Sola lettura: si modifica dal vault.</p></div>`;
+    f.querySelector("pre").textContent = d[c.dataset.k] || "Non riesco a leggerlo ora.";
+    f.onclick = e => { if (e.target === f || e.target.closest("button")) f.remove(); };
+    document.body.appendChild(f);
+  });
   const col = $("#persColori");
   for (const [k, v] of Object.entries(TEMI)) {
     const b = document.createElement("button"); b.className = "colore"; b.title = v[0]; b.style.background = v[1]; b.style.boxShadow = `inset 0 0 0 3px ${v[2]}`;
