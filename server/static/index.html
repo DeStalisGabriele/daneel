@@ -287,8 +287,14 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 }
 #novita .avgrande { display: none; }
 .schedeN { display: none; }
+.appr { background: var(--chip); border-radius: 14px; padding: 12px 14px; margin: 0 0 10px; }
+.appr b { display: block; font-size: 14.5px; } .appr small { color: var(--tenue); font-size: 11.5px; } .appr p { margin: 6px 0 0; font-size: 13px; color: var(--tenue); }
+.appr em { display: block; margin-top: 8px; font-style: normal; font-size: 12.5px; color: var(--tenue); }
+.appr.attesa { box-shadow: 0 0 0 1.5px var(--accento) inset; }
+.apprBtn { display: flex; gap: 8px; margin-top: 10px; } .apprBtn button { flex: 1; height: 36px; border-radius: 999px; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.apprBtn .si { background: var(--accento); color: #fff; } .apprBtn .no { background: var(--carta); color: var(--testo); box-shadow: 0 0 0 1px var(--bordo); }
+.schedeN button.punto { position: relative; } .schedeN button.punto::after { content: ""; position: absolute; top: 5px; right: 38%; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; }
 .tabN { display: block; }
-.tabN[data-t="appr"], .tabN[data-t="id"] { display: none; }
 @media (min-width: 900px) {
   .soloMobile, html #novita .sub { display: none; }
   html #novita .tabN .sub { display: block; }
@@ -927,6 +933,7 @@ function apriMenu() {
     try { const r = await api("api/viaggio"); const u = (await r.json()).url; if (w && u) w.location = u; else if (u) location.href = u; else throw 0; }
     catch (e) { if (w) w.close(); avviso("Non riesco ad aprire il sito del viaggio ora."); }
   });
+  riga('<span class="ic">🛡️</span><span><b>Approvazioni</b><small>' + (apprAttesa ? apprAttesa + " in attesa del tuo sì" : "Niente in attesa") + '</small></span>', () => { apriNovita(); setTimeout(() => novitaFoglio.querySelector('.schedeN button[data-t="appr"]') ? novitaFoglio.querySelector('.schedeN button[data-t="appr"]').click() : 0, 50); });
   sez("Altro");
   riga('<span class="ic">🔔</span><span><b>Stato e ricerche</b><small>Compiti a orario, attività</small></span>', apriNovita);
   menuEl.classList.add("su"); menuVelo.classList.add("su"); testo.blur();
@@ -942,7 +949,8 @@ let novitaVoci = [], avGrande = null;
 const novitaVista = () => { try { return +localStorage.getItem("novitaVista") || 0; } catch (e) { return 0; } };
 function segnaNovita() {
   const n = novitaVoci.filter(v => v.ts > novitaVista()).length, b = $("#novitaBtn");
-  b.classList.toggle("nuove", n > 0); b.querySelector(".n").textContent = n > 9 ? "9+" : n;
+  const t = n + (typeof apprAttesa === "number" ? apprAttesa : 0);
+  b.classList.toggle("nuove", t > 0); b.querySelector(".n").textContent = t > 9 ? "9+" : t;
 }
 async function caricaNovita() {
   try { const r = await api("api/novita"); if (r.ok) { novitaVoci = (await r.json()).voci || []; segnaNovita(); } } catch (e) {}
@@ -959,9 +967,31 @@ function mdHtml(t) {          // markdown semplice: titoli, elenchi, grassetto, 
   }
   return o + (lista ? "</ul>" : "");
 }
+let apprAttesa = 0;
+async function caricaApprovazioni() {
+  let voci = []; try { const r = await api("api/approvazioni"); if (r.ok) voci = (await r.json()).voci || []; } catch (e) { return; }
+  apprAttesa = voci.filter(v => v.stato === "attesa").length;
+  const lista = document.getElementById("apprLista"), vuoto = document.getElementById("apprVuoto"), tab = document.querySelector('.schedeN button[data-t="appr"]');
+  if (tab) tab.classList.toggle("punto", apprAttesa > 0);
+  segnaNovita();
+  if (!lista) return;
+  lista.innerHTML = ""; if (vuoto) vuoto.style.display = voci.length ? "none" : "";
+  for (const v of voci) {
+    const d = document.createElement("div"); d.className = "appr " + v.stato;
+    const quando = new Date(v.ts * 1000).toLocaleString("it-IT", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+    d.innerHTML = `<b>${esc(v.titolo)}</b><small>${quando}</small>${v.dettaglio ? `<p>${esc(v.dettaglio)}</p>` : ""}` +
+      (v.stato === "attesa" ? '<div class="apprBtn"><button class="si">Approva</button><button class="no">Rifiuta</button></div>' : `<em>${v.stato === "approvata" ? "✅ Approvata" : "✖ Rifiutata"}</em>`);
+    if (v.stato === "attesa") d.querySelectorAll("button").forEach(b => b.onclick = async () => {
+      d.querySelectorAll("button").forEach(x => x.disabled = true);
+      await api("api/approvazioni/" + v.id, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({esito: b.classList.contains("si") ? "si" : "no"})});
+      caricaApprovazioni(); setTimeout(carica, 1500);
+    });
+    lista.appendChild(d);
+  }
+}
 function apriNovita() {
   novitaFoglio.innerHTML = `<div class="avgrande"><div id="avGrande"></div><b>${esc(NOME)}</b><small id="avStato"></small></div><h2 class="soloMobile">Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
-    <div class="schedeN" role="tablist"><button data-t="att" class="sel" aria-label="Attività"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button data-t="appr" aria-label="Approvazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button><button data-t="id" aria-label="Identità"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></button></div><div class="tabN sel" data-t="att"><div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Oggi</h3><div id="elencoN"></div></div><div class="tabN" data-t="appr"><div class="vuoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Approvazioni</b><span>Ancora nessuna approvazione. Quando Daneel ha bisogno di un sì (una mail da inviare, una spesa) la trovi qui.</span></div></div><div class="tabN" data-t="id"><div class="carte"><button class="carta c-anima" data-k="anima"><b>ANIMA</b><small>personalità</small><span>CLAUDE.md</span></button><button class="carta c-mem" data-k="memoria"><b>MEMORIA</b><small>cosa sa di te</small><span>Gabriele.md</span></button></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
+    <div class="schedeN" role="tablist"><button data-t="att" class="sel" aria-label="Attività"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button data-t="appr" aria-label="Approvazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button><button data-t="id" aria-label="Identità"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></button></div><div class="tabN sel" data-t="att"><div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Oggi</h3><div id="elencoN"></div></div><div class="tabN" data-t="appr"><div id="apprLista"></div><div class="vuoto" id="apprVuoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Approvazioni</b><span>Ancora nessuna approvazione. Quando Daneel ha bisogno di un sì (una mail da inviare, una cancellazione) la trovi qui.</span></div></div><div class="tabN" data-t="id"><div class="carte"><button class="carta c-anima" data-k="anima"><b>ANIMA</b><small>personalità</small><span>CLAUDE.md</span></button><button class="carta c-mem" data-k="memoria"><b>MEMORIA</b><small>cosa sa di te</small><span>Gabriele.md</span></button></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
   const el = $("#elencoN");
   if (!novitaVoci.length) el.innerHTML = '<p class="sub">Ancora niente.</p>';
   for (const v of novitaVoci) {
@@ -984,6 +1014,7 @@ function apriNovita() {
   if (matchMedia("(min-width: 900px)").matches) {          // sul computer il pannello è sempre aperto: qui c'è la mascotte grande
     avGrande = creaDaneel($("#avGrande"), {dimensione: 150, segui: true, corpo: true}); avGrande.umore(piccolo.stato); $("#avStato").textContent = statoEl.textContent;
   }
+  caricaApprovazioni();
   novitaFoglio.querySelectorAll(".schedeN button").forEach(b => b.onclick = () => {
     novitaFoglio.querySelectorAll(".schedeN button").forEach(x => x.classList.toggle("sel", x === b));
     novitaFoglio.querySelectorAll(".tabN").forEach(x => x.classList.toggle("sel", x.dataset.t === b.dataset.t));
@@ -1020,6 +1051,7 @@ function apriNovita() {
 $("#novitaBtn").onclick = apriNovita;
 $("#testa").addEventListener("click", apriNovita);   // toccando l'avatar in testata si apre lo stato: programmati e attività
 caricaNovita(); setInterval(caricaNovita, 60000);
+caricaApprovazioni(); setInterval(caricaApprovazioni, 30000);
 // Sul computer il pannello a destra sta sempre aperto e si aggiorna da solo (se non ci stai scrivendo dentro).
 const largo = matchMedia("(min-width: 900px)");
 function pannelloFisso() { if (largo.matches && !novitaFoglio.contains(document.activeElement)) apriNovita(); }

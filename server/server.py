@@ -79,6 +79,10 @@ per Word, Excel e simili usa gli strumenti adatti). Non serve download_attachmen
 accanto a un risultato o a un elenco; mai una per riga e mai al posto delle parole. Anche le risposte brevi.
 - La Plancia sta su questo server (pagina plancia.html dell'app): leggila e scrivila con `~/bin/plancia-db` \
 (`get`, `list`, `set`, `update`, `agenda`; `~/bin/plancia-db --help`), come dicono le skill.
+- **Azioni che vogliono il sì di Gabriele** (inviare mail o messaggi, prenotare, cancellare, qualunque cosa fuori da \
+quanto ha chiesto): prepara tutto, poi registra la richiesta con `~/bin/chiedi-approvazione "titolo breve" "cosa succede \
+se approva" "istruzione da eseguire se approva"`: compare nella scheda Approvazioni dell'app e lui conferma con un tocco. \
+Dillo in una riga. Mai pagare né concludere acquisti o prenotazioni di voli: l'ultimo passo lo fa lui, sul sito.
 - Le altre regole di CLAUDE.md valgono come sempre (bozze da approvare prima di inviare, subagenti, memoria)."""
 
 # Il menu dell'app: "daneel" è l'automatico (Daneel decide da sé se e a chi delegare); scegliere un subagente non
@@ -915,6 +919,64 @@ async def novita(authorization: str | None = Header(None)):
         return {"voci": json.loads(NOVITA.read_text())[::-1] if NOVITA.exists() else []}
     except ValueError:
         return {"voci": []}
+
+
+APPROVAZIONI = DATI / "approvazioni.json"   # richieste in attesa del sì di Gabriele (e lo storico recente)
+
+
+def _appr_leggi() -> list:
+    try:
+        return json.loads(APPROVAZIONI.read_text()) if APPROVAZIONI.exists() else []
+    except ValueError:
+        return []
+
+
+@app.get("/api/approvazioni")
+async def approvazioni(authorization: str | None = Header(None)):
+    _controlla(authorization)
+    return {"voci": _appr_leggi()[::-1]}
+
+
+@app.post("/api/approvazioni")
+async def approvazione_nuova(dati: dict, authorization: str | None = Header(None)):
+    """Un agente (o uno script) chiede il sì di Gabriele per un'azione. Arriva come notifica; l'azione parte solo dopo il suo tocco."""
+    _controlla(authorization)
+    titolo = str(dati.get("titolo", "")).strip()[:120]
+    if not titolo:
+        raise HTTPException(400, "manca il titolo")
+    voce = {"id": secrets.token_hex(5), "ts": time.time(), "titolo": titolo, "dettaglio": str(dati.get("dettaglio", "")).strip()[:600],
+            "azione": str(dati.get("azione", "")).strip()[:2000], "agente": str(dati.get("agente") or "daneel")[:20], "stato": "attesa"}
+    v = _appr_leggi()
+    v.append(voce)
+    _scrivi_atomico(APPROVAZIONI, json.dumps(v[-60:], ensure_ascii=False))
+    await notifica("Serve il tuo sì", titolo, voce["agente"])
+    return {"id": voce["id"]}
+
+
+@app.post("/api/approvazioni/{id_}")
+async def approvazione_esito(id_: str, dati: dict, authorization: str | None = Header(None)):
+    _controlla(authorization)
+    esito = dati.get("esito")
+    if esito not in ("si", "no"):
+        raise HTTPException(400, "esito: si o no")
+    v = _appr_leggi()
+    voce = next((x for x in v if x["id"] == id_), None)
+    if not voce:
+        raise HTTPException(404, "richiesta non trovata")
+    if voce["stato"] != "attesa":
+        return {"ok": True, "stato": voce["stato"]}      # già deciso (doppio tocco): non rifare l'azione
+    voce["stato"] = "approvata" if esito == "si" else "rifiutata"
+    voce["deciso"] = time.time()
+    _scrivi_atomico(APPROVAZIONI, json.dumps(v, ensure_ascii=False))
+    if esito == "si":
+        prompt = (f"Gabriele ha APPROVATO nell'app questa richiesta: «{voce['titolo']}». "
+                  f"Esegui ora, solo questo: {voce['azione'] or voce['dettaglio'] or voce['titolo']}. Poi dimmi in una riga com'è andata.")
+        async with _lucchetto:
+            _accoda({"id": secrets.token_hex(6), "prompt": prompt, "timer": True, "etichetta": "✅ Approvato: " + voce["titolo"][:60], "testo": "Approvato"})
+            _prossimo()
+    else:
+        _aggiungi_alla_chat("daneel", f"Ok, non faccio «{voce['titolo']}».")
+    return {"ok": True, "stato": voce["stato"]}
 
 
 @app.get("/api/viaggio")
