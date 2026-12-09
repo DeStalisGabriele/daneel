@@ -23,8 +23,8 @@
   const SVG_STATICO = `<svg xmlns="${NS}" viewBox="0 0 200 200">
     <line x1="100" y1="42" x2="100" y2="24" stroke="#9aa3b5" stroke-width="5" stroke-linecap="round"/>
     <circle cx="100" cy="19" r="8" fill="#6d9cff"/>
-    <rect x="22" y="88" width="16" height="30" rx="7" fill="#c3c9d6"/><rect x="162" y="88" width="16" height="30" rx="7" fill="#c3c9d6"/>
-    <rect x="32" y="40" width="136" height="122" rx="46" fill="#e9ecf3"/>
+    <rect x="22" y="88" width="16" height="30" rx="7" fill="#e2d5bf"/><rect x="162" y="88" width="16" height="30" rx="7" fill="#e2d5bf"/>
+    <rect x="32" y="40" width="136" height="122" rx="46" fill="#f3ebdb"/>
     <rect x="48" y="70" width="104" height="54" rx="27" fill="#141a2a"/>
     <ellipse cx="80" cy="97" rx="9" ry="11" fill="#7fb0ff"/><ellipse cx="120" cy="97" rx="9" ry="11" fill="#7fb0ff"/>
     <path d="M88 140 Q100 147 112 140" stroke="#6b7385" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
@@ -98,7 +98,9 @@
 
   function creaDaneel(contenitore, opz = {}) {
     const dim = opz.dimensione || 40;
-    const svg = el("svg", {viewBox: "0 0 200 200", width: dim, height: dim, role: "img", "aria-label": "Daneel"});
+    const intero = !!opz.corpo;                  // con il corpo: peluche intero (testa, pancia, braccia, piedi)
+    const PERNO = intero ? 252 : 162;            // il punto da cui il corpo respira e salta: i piedi, o il mento
+    const svg = el("svg", {viewBox: intero ? "0 0 200 272" : "0 0 200 200", width: dim, height: intero ? Math.round(dim * 1.36) : dim, role: "img", "aria-label": "Daneel"});
     svg.style.overflow = "visible";
     svg.style.touchAction = "manipulation";
     const defs = el("defs", {}, svg);
@@ -113,13 +115,27 @@
     const testaClip = el("clipPath", {id: id + "t"}, defs);
     el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46}, testaClip);
 
-    const ombra = el("ellipse", {cx: 100, cy: 178, rx: 46, ry: 7, fill: "#1c2a55", opacity: .16}, svg);   // ombra sotto: si stringe quando sale
+    const ombra = el("ellipse", {cx: 100, cy: intero ? 262 : 178, rx: 46, ry: 7, fill: "#1c2a55", opacity: .16}, svg);   // ombra sotto: si stringe quando sale
     const corpo = el("g", {}, svg);              // tutto ciò che salta e respira
+    let bracciaSx = null, bracciaDx = null, ledPetto = null;
+    if (intero) {                                // il corpo: pancia morbida, braccia che si muovono, piedini, una lucina sul petto (il tratto di Daneel)
+      const fisico = el("g", {}, corpo);
+      el("ellipse", {cx: 80, cy: 252, rx: 22, ry: 11, fill: "#e6d9c2"}, fisico);
+      el("ellipse", {cx: 120, cy: 252, rx: 22, ry: 11, fill: "#e6d9c2"}, fisico);
+      bracciaSx = el("g", {}, fisico); bracciaDx = el("g", {}, fisico);
+      el("rect", {x: 36, y: 168, width: 24, height: 62, rx: 12, fill: "#ecdfc8"}, bracciaSx);
+      el("rect", {x: 140, y: 168, width: 24, height: 62, rx: 12, fill: "#ecdfc8"}, bracciaDx);
+      el("ellipse", {cx: 100, cy: 205, rx: 54, ry: 50, fill: "#f3ebdb"}, fisico);
+      el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, fill: "#faf5ea", opacity: .95}, fisico);
+      for (const [x, y, r] of [[70, 196, -20], [128, 200, 18], [84, 234, 8], [118, 232, -10]])
+        el("path", {d: `M${x} ${y} q4 -6 8 0`, stroke: "#d9cbb2", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round", transform: `rotate(${r} ${x} ${y})`}, fisico);
+      ledPetto = el("circle", {cx: 100, cy: 196, r: 5, fill: fig.occhi, filter: `url(#${id}g)`}, fisico);
+    }
     const dietro = el("g", {}, corpo);           // accessori dietro la testa (antenna, foglie, piuma)
-    const orecchie = el("g", {fill: "#c3c9d6"}, corpo);
+    const orecchie = el("g", {fill: "#e2d5bf"}, corpo);
     el("rect", {x: 22, y: 88, width: 16, height: 30, rx: 7}, orecchie);
     el("rect", {x: 162, y: 88, width: 16, height: 30, rx: 7}, orecchie);
-    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46, fill: "#e9ecf3"}, corpo);
+    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46, fill: "#f3ebdb"}, corpo);
     el("rect", {x: 40, y: 46, width: 60, height: 16, rx: 8, fill: "#ffffff", opacity: .55}, corpo); // riflesso
     const sopra = el("g", {}, corpo);            // accessori sulla testa (cappello, fascia del calendario)
     const luce = fig.disegna({dietro, sopra, el, id, clipTesta: `url(#${id}t)`});
@@ -143,11 +159,11 @@
 
     const s = {
       umore: "calmo", mostrato: "calmo", inizio: performance.now(), salto: 0, tremito: 0,
-      palpebre: 1, prossimoBlink: 1500 + Math.random() * 3000, sguardo: {x: 0, y: 0}, guanceV: 0, apertura: 0,
+      saluto: 0, palpebre: 1, prossimoBlink: 1500 + Math.random() * 3000, sguardo: {x: 0, y: 0}, guanceV: 0, apertura: 0,
     };
 
     function tocca() {
-      s.salto = 1;
+      s.salto = 1; s.saluto = 1;
       if (s.umore === "calmo" || s.umore === "dorme") {
         const prima = s.umore;
         imposta("felice");
@@ -183,7 +199,7 @@
       let gx = 0, gy = 0;
       if (m === "pensa") { gx = 5 + Math.sin(t * 3) * 2; gy = -5; }
       else if (opz.segui && dito && ora - dito.t < 4000 && m !== "dorme") {
-        const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * (intero ? 100 / 272 : .5);
         const dx = dito.x - cx, dy = dito.y - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
         gx = dx / d * 7 * k; gy = dy / d * 5 * k;
       } else if (!fermo) { gx = Math.sin(t * .5) * 2.5; gy = Math.sin(t * .37) * 1; }
@@ -216,7 +232,7 @@
       bocca.setAttribute("fill", ap > .5 ? "#6b7385" : "none");
 
       // guance rosa quando è felice
-      s.guanceV += ((m === "felice" ? .8 : 0) - s.guanceV) * .12;
+      s.guanceV += ((m === "felice" ? .85 : .4) - s.guanceV) * .12;   // le guance rosa ci sono sempre, un po' più forti quando è felice
       guance.setAttribute("opacity", s.guanceV.toFixed(2));
 
       // antenna: pulsa quando pensa, si spegne quando dorme, rossa quando è confuso
@@ -252,7 +268,23 @@
         if (opz.segui && dito && ora - dito.t < 4000 && m !== "dorme") rot += s.sguardo.x * .5;
       }
       ombra.setAttribute("rx", (46 - dy * 0.9).toFixed(1)); ombra.setAttribute("opacity", (0.16 - dy * 0.006).toFixed(3));
-      corpo.setAttribute("transform", `translate(100 ${162 + dy}) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-100 -162)`);
+      if (intero) {
+        // braccia: dondolano col respiro; parlando gesticolano, pensando una si alza al mento, da felice si alzano, al tocco saluta
+        const fase = fermo ? 0 : Math.sin(t * 2.2);
+        let a1 = 4 + fase * 2.5, a2 = -4 - fase * 2.5;
+        if (!fermo) {
+          if (m === "parla") { a1 = 10 + Math.sin(t * 5) * 9; a2 = -10 - Math.sin(t * 4.2 + 1) * 9; }
+          else if (m === "pensa") { a2 = -128 + Math.sin(t * 3) * 3; }
+          else if (m === "felice") { a1 = 150 + Math.sin(t * 9) * 8; a2 = -150 - Math.sin(t * 9) * 8; }
+          else if (m === "ascolta") { a1 = 12; a2 = -12; }
+          else if (m === "dorme") { a1 = 2; a2 = -2; }
+          if (s.saluto > 0) { a1 = 155 + Math.sin(t * 16) * 18; s.saluto = Math.max(0, s.saluto - .012); }
+        }
+        bracciaSx.setAttribute("transform", `rotate(${(a1).toFixed(1)} 48 172)`);
+        bracciaDx.setAttribute("transform", `rotate(${(a2).toFixed(1)} 152 172)`);
+        ledPetto.setAttribute("opacity", (m === "dorme" ? .25 : m === "pensa" ? .55 + .45 * Math.sin(t * 7) : .95).toFixed(2));
+      }
+      corpo.setAttribute("transform", `translate(100 ${PERNO + dy}) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-100 -${PERNO})`);
     }
 
     const io = {svg, umore: imposta, tocca, frame, get stato() { return s.umore; }};
