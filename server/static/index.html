@@ -305,10 +305,19 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
   .carta b { font-size: 13px; letter-spacing: .08em; } .carta small { opacity: .8; font-size: 11px; } .carta span { font-size: 11px; opacity: .85; font-family: ui-monospace, monospace; }
   .c-anima { background: linear-gradient(150deg, #b3263e, #e0475f); } .c-mem { background: linear-gradient(150deg, #2a3fa8, #5c78e6); }
 }
-.docVelo { position: fixed; inset: 0; background: rgba(10,14,24,.5); z-index: 60; display: grid; place-items: center; padding: 20px; }
-.doc { background: var(--carta); color: var(--testo); border-radius: 16px; width: min(680px, 100%); max-height: 84vh; display: grid; grid-template-rows: auto 1fr auto; padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
-.docT { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; } .docT button { background: none; border: 0; color: var(--tenue); font-size: 26px; cursor: pointer; }
-.doc pre { overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, monospace; margin: 0; }
+.docVelo { position: fixed; inset: 0; background: var(--sfondo); z-index: 60; display: flex; justify-content: center; }
+.docPag { width: 100%; display: flex; flex-direction: column; min-height: 0; }
+.docBarra { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 12px) 18px 10px; border-bottom: 1px solid var(--bordo); }
+.docNome { font-weight: 600; font-size: 15px; }
+.docX { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--chip); color: var(--testo); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.docX svg { width: 18px; height: 18px; }
+.docCorpo { overflow: auto; padding: 22px 20px 60px; width: min(100%, 720px); margin: 0 auto; box-sizing: border-box; }
+.docNota { border-left: 3px solid var(--bordo); padding: 2px 0 2px 14px; margin: 0 0 26px; color: var(--tenue); font-size: 13.5px; font-style: italic; line-height: 1.55; }
+.docNota b { color: var(--testo); }
+.md { font-size: 15px; line-height: 1.65; }
+.md h1 { font-size: 26px; margin: 0 0 14px; letter-spacing: -.01em; } .md h2 { font-size: 20px; margin: 28px 0 8px; } .md h3 { font-size: 16.5px; margin: 22px 0 6px; }
+.md p { margin: 0 0 12px; } .md ul { margin: 0 0 14px; padding-left: 22px; } .md li { margin: 4px 0; }
+.md code { background: var(--chip); border-radius: 6px; padding: 1px 6px; font-size: .9em; }
 #schede .sep, #schede .piu { display: none; }
 @media (min-width: 900px) { #schede .sep, #schede .piu { display: grid; } #schede .sep { display: block; } }
 /* novità */
@@ -938,9 +947,21 @@ function segnaNovita() {
 async function caricaNovita() {
   try { const r = await api("api/novita"); if (r.ok) { novitaVoci = (await r.json()).voci || []; segnaNovita(); } } catch (e) {}
 }
+function mdHtml(t) {          // markdown semplice: titoli, elenchi, grassetto, corsivo, codice
+  const inl = x => esc(x).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>");
+  let o = "", lista = false;
+  for (const r of t.replace(/^---[\s\S]*?---\s*/, "").split(String.fromCharCode(10))) {
+    const li = r.match(/^\s*[-*]\s+(.*)/);
+    if (li) { if (!lista) { o += "<ul>"; lista = true; } o += "<li>" + inl(li[1]) + "</li>"; continue; }
+    if (lista) { o += "</ul>"; lista = false; }
+    const hd = r.match(/^(#{1,3})\s+(.*)/);
+    if (hd) o += `<h${hd[1].length}>` + inl(hd[2]) + `</h${hd[1].length}>`; else if (r.trim()) o += "<p>" + inl(r) + "</p>";
+  }
+  return o + (lista ? "</ul>" : "");
+}
 function apriNovita() {
   novitaFoglio.innerHTML = `<div class="avgrande"><div id="avGrande"></div><b>${esc(NOME)}</b><small id="avStato"></small></div><h2 class="soloMobile">Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
-    <div class="schedeN" role="tablist"><button data-t="att" class="sel" aria-label="Attività"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button data-t="appr" aria-label="Approvazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button><button data-t="id" aria-label="Identità"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0-3 1-5 3-6M9 21c-3 0-5-2-5-6 0-5 4-9 8-9s8 4 8 9c0 3-1 5-3 5s-2-1-2-3"/></svg></button></div><div class="tabN sel" data-t="att"><div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Oggi</h3><div id="elencoN"></div></div><div class="tabN" data-t="appr"><div class="vuoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Approvazioni</b><span>Ancora nessuna approvazione. Quando Daneel ha bisogno di un sì (una mail da inviare, una spesa) la trovi qui.</span></div></div><div class="tabN" data-t="id"><div class="carte"><button class="carta c-anima" data-k="anima"><b>ANIMA</b><small>personalità</small><span>CLAUDE.md</span></button><button class="carta c-mem" data-k="memoria"><b>MEMORIA</b><small>cosa sa di te</small><span>Gabriele.md</span></button></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
+    <div class="schedeN" role="tablist"><button data-t="att" class="sel" aria-label="Attività"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button data-t="appr" aria-label="Approvazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button><button data-t="id" aria-label="Identità"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></button></div><div class="tabN sel" data-t="att"><div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Oggi</h3><div id="elencoN"></div></div><div class="tabN" data-t="appr"><div class="vuoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Approvazioni</b><span>Ancora nessuna approvazione. Quando Daneel ha bisogno di un sì (una mail da inviare, una spesa) la trovi qui.</span></div></div><div class="tabN" data-t="id"><div class="carte"><button class="carta c-anima" data-k="anima"><b>ANIMA</b><small>personalità</small><span>CLAUDE.md</span></button><button class="carta c-mem" data-k="memoria"><b>MEMORIA</b><small>cosa sa di te</small><span>Gabriele.md</span></button></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
   const el = $("#elencoN");
   if (!novitaVoci.length) el.innerHTML = '<p class="sub">Ancora niente.</p>';
   for (const v of novitaVoci) {
@@ -969,10 +990,12 @@ function apriNovita() {
   });
   novitaFoglio.querySelectorAll(".carta").forEach(c => c.onclick = async () => {
     let d = {}; try { d = await (await api("api/identita")).json(); } catch (e) {}
+    const anima = c.dataset.k === "anima", nome = anima ? "CLAUDE.md" : "Gabriele.md";
     const f = document.createElement("div"); f.className = "docVelo";
-    f.innerHTML = `<div class="doc"><div class="docT"><b>${c.dataset.k === "anima" ? "Anima · CLAUDE.md" : "Memoria · Gabriele.md"}</b><button aria-label="Chiudi">×</button></div><pre></pre><p class="sub">Sola lettura: si modifica dal vault.</p></div>`;
-    f.querySelector("pre").textContent = d[c.dataset.k] || "Non riesco a leggerlo ora.";
-    f.onclick = e => { if (e.target === f || e.target.closest("button")) f.remove(); };
+    f.innerHTML = `<div class="docPag"><div class="docBarra"><span class="docNome">${nome}</span><button class="docX" aria-label="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="docCorpo"><div class="docNota"><b>Su questo file.</b> ${anima ? "È la personalità di Daneel: i valori e le regole che segue in ogni conversazione." : "È la memoria a lungo termine: ciò che Daneel sa di te e vale la pena ricordare."} Qui è in sola lettura: si modifica dal vault.</div><div class="md"></div></div></div>`;
+    f.querySelector(".md").innerHTML = mdHtml(d[c.dataset.k] || "Non riesco a leggerlo ora.");
+    f.onclick = e => { if (e.target === f || e.target.closest(".docX")) f.remove(); };
+    const esci = e => { if (e.key === "Escape") { f.remove(); document.removeEventListener("keydown", esci); } }; document.addEventListener("keydown", esci);
     document.body.appendChild(f);
   });
   const col = $("#persColori");
