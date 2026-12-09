@@ -50,6 +50,17 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .msg.gabriele { margin-left: auto; background: var(--mio); color: var(--mio-testo); border-bottom-right-radius: 6px;
   white-space: pre-wrap; }
 .msg.daneel { background: var(--carta); border: 1px solid var(--bordo); border-bottom-left-radius: 6px; }
+.rc { display: block; background: var(--chip); border-radius: 18px; padding: 14px 14px 6px; margin: 8px 0; width: min(100%, 400px); }
+.rc-testa { display: grid; gap: 1px; margin-bottom: 8px; } .rc-testa b { font-size: 15px; } .rc-testa small { color: var(--tenue); font-size: 12.5px; }
+.rc-riga { display: flex; gap: 10px; padding: 11px 0; border-top: 1px solid var(--bordo); } .rc-riga:first-of-type { border-top: 0; }
+.rc-logo { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; }
+.rc-c { flex: 1; min-width: 0; } .rc-t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; } .rc-p { font-weight: 700; white-space: nowrap; }
+.rc-o { font-weight: 600; font-size: 14px; margin-top: 6px; } .rc-d { color: var(--tenue); font-size: 12.5px; }
+.rc-link { display: inline-block; margin-top: 6px; font-size: 12.5px; color: var(--accento); text-decoration: none; }
+.rc-prod { padding: 8px 10px; } .rc-pr { display: flex; gap: 12px; align-items: center; padding: 8px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--bordo); } .rc-pr:first-child { border-top: 0; }
+.rc-pr img, .rc-img { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: contain; background: #fff; }
+.rc-pt { display: grid; gap: 1px; min-width: 0; } .rc-pt b { font-size: 13.5px; line-height: 1.3; } .rc-pt small { color: var(--tenue); font-size: 12px; } .rc-pt .rc-p { font-size: 14px; margin-top: 2px; }
+.rc-att { color: var(--tenue); font-size: 13px; padding-bottom: 14px; }
 .msg.errore { background: transparent; color: var(--errore); font-size: 14px; border: 1px dashed var(--errore); }
 .msg.sistema { margin: 14px auto 8px; padding: 2px 10px; background: transparent; color: var(--tenue); font-size: 13px; text-align: center; }
 .msg .foto-n { display: block; font-size: 13px; opacity: .85; }
@@ -506,15 +517,36 @@ function inline(s) {
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
   return s;
 }
+// Risultati di ricerca in carte, come in Muse: l'agente scrive un blocco ```voli o ```prodotti con dentro JSON.
+const urlOk = u => /^https?:\/\//i.test(u || "") ? u : "";
+function logoIniz(nome) {
+  const n = String(nome || "?"), hue = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+  return `<span class="rc-logo" style="background:hsl(${hue} 55% 42%)">${esc(n.replace(/[^A-Za-zÀ-ÿ0-9]/g, "").slice(0, 2).toUpperCase() || "?")}</span>`;
+}
+function cardRisultati(tipo, testo) {
+  let d; try { d = JSON.parse(testo); } catch (e) { return `<pre><code>${esc(testo)}</code></pre>`; }
+  if (tipo === "voli") {
+    const righe = (d.opzioni || []).slice(0, 6).map(o => `<div class="rc-riga">${logoIniz(o.compagnia)}<div class="rc-c"><div class="rc-t"><b>${esc(o.compagnia)}</b><span class="rc-p">${esc(o.prezzo)}</span></div>` +
+      (o.tratte || []).map(t => `<div class="rc-o">${esc(t.orari)}</div><div class="rc-d">${esc(t.dettaglio || "")}</div>`).join("") +
+      (urlOk(o.link) ? `<a class="rc-link" href="${esc(urlOk(o.link))}" target="_blank" rel="noopener">Vedi l'offerta ↗</a>` : "") + "</div></div>").join("");
+    return `<div class="rc"><div class="rc-testa"><b>${esc(d.titolo || "Voli")}</b><small>${esc(d.date || "")}</small><small>${esc(d.info || "")}</small></div>${righe}</div>`;
+  }
+  const lista = Array.isArray(d) ? d : (d.prodotti || []);
+  return '<div class="rc rc-prod">' + lista.slice(0, 8).map(x => {
+    const ap = urlOk(x.link) ? `<a class="rc-pr" href="${esc(urlOk(x.link))}" target="_blank" rel="noopener">` : '<div class="rc-pr">', ch = urlOk(x.link) ? "</a>" : "</div>";
+    return ap + (urlOk(x.immagine) ? `<img src="${esc(urlOk(x.immagine))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="rc-img"></span>') +
+      `<span class="rc-pt"><b>${esc(x.titolo || "")}</b><small>${esc(x.venditore || "")}</small><span class="rc-p">${esc(x.prezzo || "")}</span></span>` + ch;
+  }).join("") + "</div>";
+}
 function md(t) {
-  const righe = t.replace(/\r/g, "").split("\n"); let out = "", lista = null, para = [], codice = null, tab = [];
+  const righe = t.replace(/\r/g, "").split("\n"); let out = "", lista = null, para = [], codice = null, tab = [], card = null;
   const chiudiPara = () => { if (para.length) { out += "<p>" + para.map(inline).join("<br>") + "</p>"; para = []; } };
   const chiudiLista = () => { if (lista) { out += `</${lista}>`; lista = null; } };
   const chiudiTab = () => { if (tab.length) { out += "<table>" + tab.filter(r => !/^\s*\|?\s*:?-+/.test(r)).map(r =>
       "<tr>" + r.replace(/^\s*\||\|\s*$/g, "").split("|").map(c => `<td>${inline(c.trim())}</td>`).join("") + "</tr>").join("") + "</table>"; tab = []; } };
   for (const r of righe) {
-    if (codice !== null) { if (/^```/.test(r)) { out += `<pre><code>${esc(codice)}</code></pre>`; codice = null; } else codice += (codice ? "\n" : "") + r; continue; }
-    if (/^```/.test(r)) { chiudiPara(); chiudiLista(); chiudiTab(); codice = ""; continue; }
+    if (codice !== null) { if (/^```/.test(r)) { out += card ? cardRisultati(card, codice) : `<pre><code>${esc(codice)}</code></pre>`; codice = null; card = null; } else codice += (codice ? "\n" : "") + r; continue; }
+    if (/^```/.test(r)) { chiudiPara(); chiudiLista(); chiudiTab(); const mc = r.match(/^```(voli|prodotti)\s*$/); card = mc ? mc[1] : null; codice = ""; continue; }
     if (/^\s*\|.*\|\s*$/.test(r)) { chiudiPara(); chiudiLista(); tab.push(r); continue; } else chiudiTab();
     let m;
     if ((m = r.match(/^#{1,6}\s+(.*)/))) { chiudiPara(); chiudiLista(); out += `<h4>${inline(m[1])}</h4>`; continue; }
@@ -527,7 +559,7 @@ function md(t) {
     if (lista && /^\s{2,}/.test(r)) { out = out.replace(/<\/li>$/, "<br>" + inline(r.trim()) + "</li>"); continue; }
     chiudiLista(); para.push(r);
   }
-  if (codice !== null) out += `<pre><code>${esc(codice)}</code></pre>`;
+  if (codice !== null) out += card ? '<div class="rc rc-att">Preparo i risultati…</div>' : `<pre><code>${esc(codice)}</code></pre>`;
   chiudiPara(); chiudiLista(); chiudiTab();
   return out;
 }
