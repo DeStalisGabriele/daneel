@@ -222,7 +222,7 @@ header .hr { justify-self: end; display: flex; align-items: center; background: 
 header .hr .icona { width: 40px; height: 40px; }
 header .indietro { margin-left: 0; width: 46px; height: 46px; background: var(--carta); box-shadow: 0 0 0 1px var(--bordo); }
 header .hc { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
-#testa { width: 68px; height: 68px; border-radius: 50%; background: var(--carta); box-shadow: 0 0 0 1px var(--bordo), 0 6px 18px rgba(20,30,50,.08); display: grid; place-items: center; overflow: hidden; }
+#testa { width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(180deg, #fff, var(--chip)); box-shadow: 0 6px 18px rgba(20,30,50,.10); display: grid; place-items: center; overflow: hidden; }
 header h1 { flex: none; margin: -12px 0 0; background: var(--carta); border-radius: 22px; padding: 5px 16px 6px; text-align: center; font-size: 15px;
   box-shadow: 0 0 0 1px var(--bordo), 0 4px 14px rgba(20,30,50,.07); position: relative; line-height: 1.25; }
 header .stato { font-size: 13px; }
@@ -409,7 +409,7 @@ if (location.search) history.replaceState(null, "", location.pathname);   // ape
 const info = id => AGENTI.find(a => a.id === id) || AGENTI[0];
 
 // ---------- La mascotte ----------
-let piccolo = creaDaneel($("#testa"), {dimensione: 58});
+let piccolo = creaDaneel($("#testa"), {dimensione: 72, corpo: true, busto: true});
 let mini = {umore() {}, tocca() {}};   // il piccolo accanto alla barra non c'è più: Daneel sceglie da solo a chi affidare
 let grande = null, tUmore = null, tParla = null;
 function umoreBase() {   // dorme dalle 23:30 alle 7 (la regola del telefono alle 23)
@@ -858,12 +858,6 @@ function apriMenu() {
   const riga = (html, fn, sel) => { const b = document.createElement("button"); b.className = "riga" + (sel ? " sel" : ""); b.innerHTML = html + '<span class="spunta">✓</span>'; b.onclick = () => { chiudiMenu(); fn(); }; menuCorpo.appendChild(b); return b; };
   sez("Schede");
   riga('<span class="ic">' + PACCHI_SVG + '</span><span><b>Pacchi</b><small>Ordini e consegne</small></span>', () => scheda("pacchi"));
-  sez("Con chi parli");
-  riga('<span class="ic">✨</span><span><b>Auto</b><small>Daneel sceglie a chi affidare</small></span>', () => { scheda("chat"); scegli("daneel"); }, agente === "daneel");
-  for (const a of AGENTI.filter(x => x.id !== "daneel")) {
-    const b = riga('<span class="av"></span><span><b>' + a.emoji + " " + esc(a.nome) + "</b><small>" + esc(a.ruolo) + "</small></span>", () => { scheda("chat"); scegli(a.id); }, agente === a.id);
-    creaDaneel(b.querySelector(".av"), {dimensione: 40, figura: a.id});
-  }
   sez("Altro");
   riga('<span class="ic">🔔</span><span><b>Stato e ricerche</b><small>Compiti a orario, attività</small></span>', apriNovita);
   menuEl.classList.add("su"); menuVelo.classList.add("su"); testo.blur();

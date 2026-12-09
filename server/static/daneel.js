@@ -98,9 +98,9 @@
 
   function creaDaneel(contenitore, opz = {}) {
     const dim = opz.dimensione || 40;
-    const intero = !!opz.corpo;                  // con il corpo: peluche intero (testa, pancia, braccia, piedi)
+    const intero = !!opz.corpo, busto = !!opz.busto;                  // con il corpo: peluche intero (testa, pancia, braccia, piedi)
     const PERNO = intero ? 252 : 162;            // il punto da cui il corpo respira e salta: i piedi, o il mento
-    const svg = el("svg", {viewBox: intero ? "0 0 200 272" : "0 0 200 200", width: dim, height: intero ? Math.round(dim * 1.36) : dim, role: "img", "aria-label": "Daneel"});
+    const svg = el("svg", {viewBox: busto ? "-6 12 212 206" : intero ? "0 0 200 272" : "0 0 200 200", width: dim, height: busto ? dim : intero ? Math.round(dim * 1.36) : dim, role: "img", "aria-label": "Daneel"});
     svg.style.overflow = "visible";
     svg.style.touchAction = "manipulation";
     const defs = el("defs", {}, svg);
@@ -108,6 +108,16 @@
     const glow = el("filter", {id: id + "g", x: "-50%", y: "-50%", width: "200%", height: "200%"}, defs);
     el("feGaussianBlur", {stdDeviation: "3", result: "b"}, glow);
     const fm = el("feMerge", {}, glow); el("feMergeNode", {in: "b"}, fm); el("feMergeNode", {in: "SourceGraphic"}, fm);
+    const mix = (v, p, c) => `color-mix(in srgb, var(${v}, ${v === "--dn-pancia" ? "#faf5ea" : "#f3ebdb"}) ${p}%, ${c})`;
+    const gradiente = (nome, v, chiaro) => {            // volume morbido da peluche: più chiaro in alto a sinistra, un filo più scuro in basso
+      const g = el("radialGradient", {id: id + nome, cx: "38%", cy: "28%", r: "85%"}, defs);
+      el("stop", {offset: "0", style: `stop-color:${mix(v, chiaro, "#fff")}`}, g); el("stop", {offset: "1", style: `stop-color:${mix(v, 90, "#6b5a40")}`}, g); return `url(#${id}${nome})`;
+    };
+    const gTesta = gradiente("gt", "--dn-testa", 72), gPancia = gradiente("gp", "--dn-pancia", 85);
+    const pelo = el("filter", {id: id + "p", x: "-4%", y: "-4%", width: "108%", height: "108%"}, defs);   // bordi leggermente sfumati, come pelo corto
+    el("feTurbulence", {type: "fractalNoise", baseFrequency: ".85", numOctaves: "2", seed: "4", result: "n"}, pelo);
+    el("feDisplacementMap", {in: "SourceGraphic", in2: "n", scale: "3.2"}, pelo);
+    const conPelo = dim >= 90 ? `url(#${id}p)` : null;
     const clip = el("clipPath", {id: id + "c"}, defs);
     el("rect", {x: 48, y: 70, width: 104, height: 54, rx: 27}, clip);
 
@@ -115,7 +125,7 @@
     const testaClip = el("clipPath", {id: id + "t"}, defs);
     el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46}, testaClip);
 
-    const ombra = el("ellipse", {cx: 100, cy: intero ? 262 : 178, rx: 46, ry: 7, fill: "#1c2a55", opacity: .16}, svg);   // ombra sotto: si stringe quando sale
+    const ombra = el("ellipse", {cx: 100, cy: intero ? 262 : 178, rx: 46, ry: 7, fill: "#1c2a55", opacity: busto ? 0 : .16}, svg);   // ombra sotto: si stringe quando sale
     const corpo = el("g", {}, svg);              // tutto ciò che salta e respira
     let bracciaSx = null, bracciaDx = null, ledPetto = null;
     if (intero) {                                // il corpo: pancia morbida, braccia che si muovono, piedini, una lucina sul petto (il tratto di Daneel)
@@ -125,8 +135,8 @@
       bracciaSx = el("g", {}, fisico); bracciaDx = el("g", {}, fisico);
       el("rect", {x: 36, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, bracciaSx);
       el("rect", {x: 140, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, bracciaDx);
-      el("ellipse", {cx: 100, cy: 205, rx: 54, ry: 50, style: "fill:var(--dn-testa,#f3ebdb)"}, fisico);
-      el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, style: "fill:var(--dn-pancia,#faf5ea)", opacity: .95}, fisico);
+      el("ellipse", {cx: 100, cy: 205, rx: 56, ry: 52, fill: gTesta, ...(conPelo ? {filter: conPelo} : {})}, fisico);
+      el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, fill: gPancia, opacity: .9}, fisico);
       for (const [x, y, r] of [[70, 196, -20], [128, 200, 18], [84, 234, 8], [118, 232, -10]])
         el("path", {d: `M${x} ${y} q4 -6 8 0`, stroke: "#d9cbb2", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round", transform: `rotate(${r} ${x} ${y})`}, fisico);
       ledPetto = el("circle", {cx: 100, cy: 196, r: 5, fill: fig.occhi, filter: `url(#${id}g)`}, fisico);
@@ -135,23 +145,24 @@
     const orecchie = el("g", {fill: "#e2d5bf"}, corpo);
     el("rect", {x: 22, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
     el("rect", {x: 162, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
-    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 46, style: "fill:var(--dn-testa,#f3ebdb)"}, corpo);
-    el("rect", {x: 40, y: 46, width: 60, height: 16, rx: 8, fill: "#ffffff", opacity: .55}, corpo); // riflesso
+    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: gTesta, ...(conPelo ? {filter: conPelo} : {})}, corpo);
+    el("ellipse", {cx: 72, cy: 56, rx: 30, ry: 9, fill: "#ffffff", opacity: .35}, corpo); // riflesso
     const sopra = el("g", {}, corpo);            // accessori sulla testa (cappello, fascia del calendario)
     const luce = fig.disegna({dietro, sopra, el, id, clipTesta: `url(#${id}t)`});
-    el("rect", {x: 48, y: 70, width: 104, height: 54, rx: 27, fill: "#141a2a"}, corpo);
+    el("rect", {x: 48, y: 68, width: 104, height: 60, rx: 30, style: "fill:var(--dn-viso,#fbefe2)"}, corpo);
     const visiera = el("g", {"clip-path": `url(#${id}c)`}, corpo);
     const scansione = el("rect", {x: 0, y: 70, width: 14, height: 54, fill: fig.occhi, opacity: 0}, visiera);
-    const occhi = el("g", {fill: fig.occhi, stroke: fig.occhi, filter: `url(#${id}g)`}, visiera);
+    const occhi = el("g", {fill: "#1d1c22", stroke: "#1d1c22"}, visiera);
     const occhio = [80, 120].map(cx => ({
       cx,
       tondo: el("ellipse", {cx, cy: 97, rx: 9, ry: 11, stroke: "none"}, occhi),
       arco: el("path", {d: `M${cx - 9} 101 Q${cx} 88 ${cx + 9} 101`, fill: "none", "stroke-width": 5, "stroke-linecap": "round"}, occhi),
     }));
+    const lucciole = [80, 120].map(cx => el("circle", {cx: cx + 2.4, cy: 93, r: 2.1, fill: "#ffffff", stroke: "none"}, visiera));   // il puntino di luce negli occhi
     const guance = el("g", {fill: "#ff8fa3", opacity: 0}, corpo);
-    el("ellipse", {cx: 58, cy: 136, rx: 9, ry: 5}, guance);
-    el("ellipse", {cx: 142, cy: 136, rx: 9, ry: 5}, guance);
-    const bocca = el("path", {stroke: "#6b7385", "stroke-width": 5, fill: "none", "stroke-linecap": "round"}, corpo);
+    el("ellipse", {cx: 62, cy: 120, rx: 11, ry: 7}, guance);
+    el("ellipse", {cx: 138, cy: 120, rx: 11, ry: 7}, guance);
+    const bocca = el("path", {stroke: "#3a3340", "stroke-width": 3.6, fill: "none", "stroke-linecap": "round"}, corpo);
     const zeta = el("text", {x: 150, y: 40, fill: "#8d93a3", "font-size": 26, "font-weight": 700,
       "font-family": "-apple-system, system-ui, sans-serif", opacity: 0}, svg);
     zeta.textContent = "z";
@@ -214,9 +225,10 @@
         o.arco.style.display = arco ? "" : "none";
         const x = o.cx + s.sguardo.x, y = 97 + s.sguardo.y;
         o.tondo.setAttribute("cx", x); o.tondo.setAttribute("cy", m === "dorme" ? 100 : y);
-        o.tondo.setAttribute("rx", rx);
-        o.tondo.setAttribute("ry", Math.max(1.4, ry * (m === "dorme" ? 1 : s.palpebre)));
-        if (m === "confuso" && i === 1) o.tondo.setAttribute("ry", Math.max(1.4, ry * 1.5 * s.palpebre));
+        o.tondo.setAttribute("rx", rx * .72);
+        o.tondo.setAttribute("ry", Math.max(1.4, ry * .78 * (m === "dorme" ? 1 : s.palpebre)));
+        lucciole[i].setAttribute("cx", x + 2.4); lucciole[i].setAttribute("cy", y - 3.6); lucciole[i].setAttribute("opacity", (arco || m === "dorme" || s.palpebre < .6) ? 0 : .95);
+        if (m === "confuso" && i === 1) o.tondo.setAttribute("ry", Math.max(1.4, ry * 1.1 * s.palpebre));
         o.arco.setAttribute("d", `M${x - 9} ${y + 4} Q${x} ${y - 9} ${x + 9} ${y + 4}`);
       });
 
@@ -227,9 +239,9 @@
       const larg = m === "felice" ? 15 : m === "pensa" ? 8 : 12, bx = m === "pensa" ? 106 : 100;
       const ap = s.apertura * 9;
       bocca.setAttribute("d", ap > .5
-        ? `M${bx - larg} 140 Q${bx} ${140 + curva + ap} ${bx + larg} 140 Q${bx} ${140 + ap * .25} ${bx - larg} 140`
-        : `M${bx - larg} 140 Q${bx} ${140 + curva} ${bx + larg} 140`);
-      bocca.setAttribute("fill", ap > .5 ? "#6b7385" : "none");
+        ? `M${bx - larg} 117 Q${bx} ${117 + curva + ap} ${bx + larg} 117 Q${bx} ${117 + ap * .25} ${bx - larg} 117`
+        : `M${bx - larg} 117 Q${bx} ${117 + curva} ${bx + larg} 117`);
+      bocca.setAttribute("fill", ap > .5 ? "#3a3340" : "none");
 
       // guance rosa quando è felice
       s.guanceV += ((m === "felice" ? .85 : .4) - s.guanceV) * .12;   // le guance rosa ci sono sempre, un po' più forti quando è felice
@@ -243,7 +255,7 @@
       // scansione sulla visiera quando pensa
       if (m === "pensa" && !fermo) {
         scansione.setAttribute("x", 48 + ((t * 70) % 120) - 14);
-        scansione.setAttribute("opacity", .22);
+        scansione.setAttribute("opacity", .18);
       } else scansione.setAttribute("opacity", 0);
 
       // zeta che sale quando dorme
