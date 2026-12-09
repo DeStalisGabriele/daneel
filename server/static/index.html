@@ -258,6 +258,31 @@ header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 #menu .riga .ic svg { width: 22px; height: 22px; }
 #menu .riga b { display: block; font-size: 16px; font-weight: 600; } #menu .riga small { display: block; font-size: 13px; color: var(--tenue); line-height: 1.3; }
 #menu .riga .spunta { margin-left: auto; color: var(--accento); visibility: hidden; } #menu .riga.sel .spunta { visibility: visible; }
+/* ===== computer (schermo largo): come l'app web di Muse. Colonna di icone a sinistra, chat al centro, pannello con avatar, stato e compiti a destra ===== */
+@media (min-width: 900px) {
+  body { left: 68px; right: 340px; }
+  #schede { left: 0; right: auto; top: 0; bottom: 0; width: 68px; padding: 76px 8px 14px; align-items: flex-start; justify-content: center; }
+  #schede .pillola { display: flex; flex-direction: column; width: 100%; gap: 8px; background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; border-radius: 0; }
+  #schede button { width: 52px; min-height: 52px; font-size: 0; padding: 0; margin: 0 auto; border-radius: 16px; }
+  #schede button svg { width: 26px; height: 26px; }
+  #schede button[aria-selected="true"] { background: var(--chip); }
+  body > footer { margin-bottom: 0 !important; padding-left: max(14px, calc((100% - 760px) / 2)) !important; padding-right: max(14px, calc((100% - 760px) / 2)) !important; }
+  #chat { padding-left: max(14px, calc((100% - 760px) / 2)); padding-right: max(14px, calc((100% - 760px) / 2)); }
+  header { padding-left: 14px; }
+  header .hc { display: none; }
+  header .hl, header .hr { position: absolute; top: calc(env(safe-area-inset-top) + 10px); }
+  header .hl { left: 14px; } header .hr { right: 14px; }
+  #menuBtn { position: fixed; left: 11px; top: 12px; z-index: 30; }
+  html.plancia #pagina { margin-left: 0; }
+  html #novita { display: flex !important; position: fixed; left: auto; right: 0; top: 0; bottom: 0; width: 340px; background: var(--carta); border-left: 1px solid var(--bordo); z-index: 5; align-items: stretch; }
+  html #novita .foglio { border-radius: 0; max-width: none; max-height: none; height: 100%; padding-top: calc(env(safe-area-inset-top) + 22px); }
+  html #novita .chiudi { display: none; }
+  html #novita .avgrande { display: grid; justify-items: center; margin: 0 0 6px; }
+  html #novita .avgrande b { font-size: 20px; margin-top: 2px; }
+  html #novita .avgrande small { color: var(--tenue); }
+  #accesso { left: 0; right: 0; }
+}
+#novita .avgrande { display: none; }
 /* novità */
 #novitaBtn { position: relative; }
 #novitaBtn .n { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--mio); color: #fff; font-size: 10px; font-weight: 700; display: none; place-items: center; }
@@ -419,7 +444,7 @@ function umoreBase() {   // dorme dalle 23:30 alle 7 (la regola del telefono all
 }
 function umore(u, perMs) {
   clearTimeout(tUmore);
-  piccolo.umore(u); mini.umore(u); if (grande && grande.svg.isConnected) grande.umore(u);
+  piccolo.umore(u); mini.umore(u); if (avGrande && avGrande.svg.isConnected) avGrande.umore(u); if (grande && grande.svg.isConnected) grande.umore(u);
   if (perMs) tUmore = setTimeout(() => { if (!occupato) umore(umoreBase()); }, perMs);
 }
 setInterval(() => { if (!occupato && ["calmo", "dorme"].includes(piccolo.stato)) umore(umoreBase()); }, 60000);
@@ -538,7 +563,7 @@ function segnaInCoda(d, id) {
   const s = document.createElement("span"); s.className = "coda-n"; s.textContent = "In coda · tocca per toglierlo"; d.appendChild(s);
 }
 function mostraStoria(msg) { chat.innerHTML = ""; if (!msg.length) return vuoto(); msg.forEach(aggiungiMsg); giu(); }
-function setStato(s) { statoEl.textContent = s; }
+function setStato(s) { statoEl.textContent = s; const a = document.getElementById("avStato"); if (a) a.textContent = s; }
 // Coda dei messaggi (dal server): quanti aspettano e, se il piano è al limite, fino a quando è in pausa.
 let codaN = 0, pausaFino = 0;
 function statoPronto() {
@@ -867,7 +892,7 @@ $("#menuBtn").onclick = apriMenu; menuVelo.onclick = chiudiMenu;
 
 // ---------- Novità: tutto quello che arriva da solo, e le ricerche in background ----------
 const novitaEl = $("#novita"), novitaFoglio = $("#novitaFoglio");
-let novitaVoci = [];
+let novitaVoci = [], avGrande = null;
 const novitaVista = () => { try { return +localStorage.getItem("novitaVista") || 0; } catch (e) { return 0; } };
 function segnaNovita() {
   const n = novitaVoci.filter(v => v.ts > novitaVista()).length, b = $("#novitaBtn");
@@ -877,7 +902,7 @@ async function caricaNovita() {
   try { const r = await api("api/novita"); if (r.ok) { novitaVoci = (await r.json()).voci || []; segnaNovita(); } } catch (e) {}
 }
 function apriNovita() {
-  novitaFoglio.innerHTML = `<h2>Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
+  novitaFoglio.innerHTML = `<div class="avgrande"><div id="avGrande"></div><b>${esc(NOME)}</b><small id="avStato"></small></div><h2>Stato di ${esc(NOME)}</h2><p class="sub">Cosa ha in programma e cosa ha fatto da solo. Puoi anche affidargli una ricerca: ci lavora in background e ti avvisa.</p>
     <div class="cerca"><input id="cosaCerca" maxlength="300" placeholder="Es. voli Milano–Reykjavík a fine marzo"><button id="vaCerca">Cerca</button></div><h3 class="tit">In programma</h3><div id="progN"><p class="sub">Carico…</p></div><h3 class="tit">Attività</h3><div id="elencoN"></div><h3 class="tit">Personalizza</h3><div class="pers"><input id="persNome" maxlength="16" placeholder="Il suo nome" value="${esc(NOME)}"><div class="colori" id="persColori"></div></div><button class="chiudi" id="chiudiN">Chiudi</button>`;
   const el = $("#elencoN");
   if (!novitaVoci.length) el.innerHTML = '<p class="sub">Ancora niente.</p>';
@@ -898,6 +923,9 @@ function apriNovita() {
       p.appendChild(r);
     }
   }).catch(() => { const p = $("#progN"); if (p) p.innerHTML = '<p class="sub">Non riesco a leggerli ora.</p>'; });
+  if (matchMedia("(min-width: 900px)").matches) {          // sul computer il pannello è sempre aperto: qui c'è la mascotte grande
+    avGrande = creaDaneel($("#avGrande"), {dimensione: 150, segui: true, corpo: true}); avGrande.umore(piccolo.stato); $("#avStato").textContent = statoEl.textContent;
+  }
   const col = $("#persColori");
   for (const [k, v] of Object.entries(TEMI)) {
     const b = document.createElement("button"); b.className = "colore"; b.title = v[0]; b.style.background = v[1]; b.style.boxShadow = `inset 0 0 0 3px ${v[2]}`;
@@ -920,6 +948,10 @@ function apriNovita() {
 $("#novitaBtn").onclick = apriNovita;
 $("#testa").addEventListener("click", apriNovita);   // toccando l'avatar in testata si apre lo stato: programmati e attività
 caricaNovita(); setInterval(caricaNovita, 60000);
+// Sul computer il pannello a destra sta sempre aperto e si aggiorna da solo (se non ci stai scrivendo dentro).
+const largo = matchMedia("(min-width: 900px)");
+function pannelloFisso() { if (largo.matches && !novitaFoglio.contains(document.activeElement)) apriNovita(); }
+setTimeout(pannelloFisso, 400); setInterval(pannelloFisso, 60000); largo.addEventListener("change", pannelloFisso);
 // Lo stato nell'avatar: mentre una ricerca in background è in corso Daneel "pensa" e l'etichetta lo dice; quando finisce festeggia.
 let ricercheN = 0;
 async function seguiAttivita() {
