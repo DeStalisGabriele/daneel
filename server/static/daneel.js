@@ -96,6 +96,23 @@
     }},
   };
 
+  let PELO_URL = null;
+  function texturePelo() {
+    if (PELO_URL) return PELO_URL;
+    const N = 192, c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d"); let seme = 11;
+    const r = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3400; i++) {                               // tanti peletti corti: alcuni chiari (luce), altri scuri (ombra tra un ciuffo e l'altro)
+      const x = r() * N, y = r() * N, a = Math.PI / 2 + (r() - .5) * 1.5, l = 5 + r() * 8, chiaro = r() < .5;
+      g.strokeStyle = chiaro ? `rgba(255,255,255,${.2 + r() * .28})` : `rgba(116,88,52,${.1 + r() * .14})`; g.lineWidth = .8 + r() * .8; g.lineCap = "round";
+      for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+        const X = x + dx, Y = y + dy; if (X < -14 || X > N + 14 || Y < -14 || Y > N + 14) continue;
+        g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + Math.cos(a) * l / 2 + (r() - .5) * 3, Y + Math.sin(a) * l / 2, X + Math.cos(a) * l, Y + Math.sin(a) * l); g.stroke();
+      }
+    }
+    return (PELO_URL = c.toDataURL("image/png"));
+  }
+
   function creaDaneel(contenitore, opz = {}) {
     const dim = opz.dimensione || 40;
     const intero = !!opz.corpo, busto = !!opz.busto;                  // con il corpo: peluche intero (testa, pancia, braccia, piedi)
@@ -118,6 +135,18 @@
     el("feTurbulence", {type: "fractalNoise", baseFrequency: ".85", numOctaves: "2", seed: "4", result: "n"}, pelo);
     el("feDisplacementMap", {in: "SourceGraphic", in2: "n", scale: "3.2"}, pelo);
     const conPelo = dim >= 90 ? `url(#${id}p)` : null;
+    // dettagli da peluche vero: pelo, ombre morbide, guance sfumate (solo dalle dimensioni in su: da piccolo non si vedrebbero)
+    const ricco = dim >= 60;
+    let pelliccia = "none";
+    if (ricco) {
+      const pat = el("pattern", {id: id + "f", patternUnits: "userSpaceOnUse", width: 96, height: 96}, defs);
+      el("image", {href: texturePelo(), width: 96, height: 96}, pat); pelliccia = `url(#${id}f)`;
+    }
+    const sfumato = (nome, stops, attr) => { const g = el("radialGradient", Object.assign({id: id + nome}, attr || {cx: "50%", cy: "50%", r: "50%"}), defs); stops.forEach(([o, c, a]) => el("stop", {offset: o, "stop-color": c, "stop-opacity": a}, g)); return `url(#${id}${nome})`; };
+    const gGuancia = sfumato("gg", [["0", "#ff7f96", .85], ["1", "#ff7f96", 0]]);
+    const gOmbraMento = sfumato("go", [["0", "#7a5a38", .3], ["1", "#7a5a38", 0]]);
+    const gInterno = sfumato("gi", [["0.55", "#8a6340", 0], ["1", "#8a6340", .32]]);
+    const gBordo = sfumato("gb", [["0.6", "#fff", 0], ["1", "#fff", .5]], {cx: "42%", cy: "36%", r: "62%"});
     const clip = el("clipPath", {id: id + "c"}, defs);
     el("rect", {x: 48, y: 70, width: 104, height: 54, rx: 27}, clip);
 
@@ -130,13 +159,24 @@
     let bracciaSx = null, bracciaDx = null, ledPetto = null;
     if (intero) {                                // il corpo: pancia morbida, braccia che si muovono, piedini, una lucina sul petto (il tratto di Daneel)
       const fisico = el("g", {}, corpo);
-      el("ellipse", {cx: 80, cy: 252, rx: 22, ry: 11, style: "fill:var(--dn-orecchie,#e2d5bf)"}, fisico);
-      el("ellipse", {cx: 120, cy: 252, rx: 22, ry: 11, style: "fill:var(--dn-orecchie,#e2d5bf)"}, fisico);
+      for (const cx of [80, 120]) {                // piedini: suola più scura e due dita accennate
+        el("ellipse", {cx, cy: 252, rx: 22, ry: 11, style: "fill:var(--dn-orecchie,#e2d5bf)"}, fisico);
+        el("ellipse", {cx, cy: 257, rx: 17, ry: 5, fill: "#8a6a44", opacity: .16}, fisico);
+        for (const d of [-6, 6]) el("path", {d: `M${cx + d} 246 q0 4 0 7`, stroke: "#8a6a44", "stroke-width": 1.6, opacity: .22, fill: "none", "stroke-linecap": "round"}, fisico);
+        if (ricco) el("ellipse", {cx, cy: 252, rx: 22, ry: 11, fill: pelliccia, opacity: .68}, fisico);
+      }
       bracciaSx = el("g", {}, fisico); bracciaDx = el("g", {}, fisico);
-      el("rect", {x: 36, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, bracciaSx);
-      el("rect", {x: 140, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, bracciaDx);
+      for (const [g, x] of [[bracciaSx, 36], [bracciaDx, 140]]) {   // braccio a manina: più largo verso la fine, col pollice accennato
+        el("rect", {x, y: 168, width: 24, height: 62, rx: 12, style: "fill:var(--dn-arti,#ecdfc8)"}, g);
+        el("ellipse", {cx: x + 12, cy: 226, rx: 14, ry: 15, style: "fill:var(--dn-arti,#ecdfc8)"}, g);
+        el("ellipse", {cx: x + (x < 100 ? 22 : 2), cy: 222, rx: 5.5, ry: 8, style: "fill:var(--dn-arti,#ecdfc8)"}, g);
+        el("ellipse", {cx: x + 12, cy: 190, rx: 11, ry: 9, fill: "#8a6a44", opacity: .12}, g);      // ombra dove il braccio esce dal corpo
+        if (ricco) { el("rect", {x, y: 168, width: 24, height: 62, rx: 12, fill: pelliccia, opacity: .62}, g); el("ellipse", {cx: x + 12, cy: 226, rx: 14, ry: 15, fill: pelliccia, opacity: .62}, g); }
+      }
       el("ellipse", {cx: 100, cy: 205, rx: 56, ry: 52, fill: gTesta, ...(conPelo ? {filter: conPelo} : {})}, fisico);
       el("ellipse", {cx: 100, cy: 214, rx: 36, ry: 34, fill: gPancia, opacity: .9}, fisico);
+      if (ricco) el("ellipse", {cx: 100, cy: 205, rx: 56, ry: 52, fill: pelliccia, opacity: .68}, fisico);
+      el("ellipse", {cx: 100, cy: 170, rx: 40, ry: 14, fill: gOmbraMento}, fisico);                  // l'ombra della testa sul petto
       for (const [x, y, r] of [[70, 196, -20], [128, 200, 18], [84, 234, 8], [118, 232, -10]])
         el("path", {d: `M${x} ${y} q4 -6 8 0`, stroke: "#d9cbb2", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round", transform: `rotate(${r} ${x} ${y})`}, fisico);
       ledPetto = el("circle", {cx: 100, cy: 196, r: 5, fill: fig.occhi, filter: `url(#${id}g)`}, fisico);
@@ -146,10 +186,16 @@
     el("rect", {x: 22, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
     el("rect", {x: 162, y: 88, width: 16, height: 30, rx: 7, style: "fill:var(--dn-orecchie,#e2d5bf)"}, orecchie);
     el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: gTesta, ...(conPelo ? {filter: conPelo} : {})}, corpo);
-    el("ellipse", {cx: 72, cy: 56, rx: 30, ry: 9, fill: "#ffffff", opacity: .35}, corpo); // riflesso
+    if (ricco) el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: pelliccia, opacity: .68}, corpo);
+    el("rect", {x: 32, y: 40, width: 136, height: 122, rx: 52, fill: gBordo, opacity: .55}, corpo);   // luce di taglio sul bordo
+    el("ellipse", {cx: 72, cy: 56, rx: 30, ry: 9, fill: "#ffffff", opacity: .3}, corpo); // riflesso
+    el("rect", {x: 36, y: 128, width: 128, height: 36, rx: 30, fill: "#7a5a38", opacity: .08}, corpo);   // sotto il mento un filo più scuro
     const sopra = el("g", {}, corpo);            // accessori sulla testa (cappello, fascia del calendario)
     const luce = fig.disegna({dietro, sopra, el, id, clipTesta: `url(#${id}t)`});
+    el("rect", {x: 42, y: 62, width: 116, height: 72, rx: 36, fill: "#8a6a44", opacity: .2}, corpo);                 // il bordo del cappuccio attorno al viso
+    if (ricco) el("rect", {x: 42, y: 62, width: 116, height: 72, rx: 36, fill: pelliccia, opacity: .5}, corpo);
     el("rect", {x: 48, y: 68, width: 104, height: 60, rx: 30, style: "fill:var(--dn-viso,#fbefe2)"}, corpo);
+    el("rect", {x: 48, y: 68, width: 104, height: 60, rx: 30, fill: gInterno}, corpo);                         // ombra morbida dentro il cappuccio
     const visiera = el("g", {"clip-path": `url(#${id}c)`}, corpo);
     const scansione = el("rect", {x: 0, y: 70, width: 14, height: 54, fill: fig.occhi, opacity: 0}, visiera);
     const occhi = el("g", {fill: "#1d1c22", stroke: "#1d1c22"}, visiera);
@@ -158,10 +204,11 @@
       tondo: el("ellipse", {cx, cy: 97, rx: 9, ry: 11, stroke: "none"}, occhi),
       arco: el("path", {d: `M${cx - 9} 101 Q${cx} 88 ${cx + 9} 101`, fill: "none", "stroke-width": 5, "stroke-linecap": "round"}, occhi),
     }));
-    const lucciole = [80, 120].map(cx => el("circle", {cx: cx + 2.4, cy: 93, r: 2.1, fill: "#ffffff", stroke: "none"}, visiera));   // il puntino di luce negli occhi
-    const guance = el("g", {fill: "#ff8fa3", opacity: 0}, corpo);
-    el("ellipse", {cx: 62, cy: 120, rx: 11, ry: 7}, guance);
-    el("ellipse", {cx: 138, cy: 120, rx: 11, ry: 7}, guance);
+    const lucciole = [80, 120].map(cx => el("circle", {cx: cx + 2.4, cy: 93, r: 2.3, fill: "#ffffff", stroke: "none"}, visiera));
+    const lucciole2 = [80, 120].map(cx => el("circle", {cx: cx - 2.4, cy: 101, r: 1.1, fill: "#ffffff", stroke: "none", opacity: .55}, visiera));   // il puntino di luce negli occhi
+    const guance = el("g", {fill: gGuancia, opacity: 0}, corpo);
+    el("ellipse", {cx: 64, cy: 116, rx: 15, ry: 10}, guance);
+    el("ellipse", {cx: 136, cy: 116, rx: 15, ry: 10}, guance);
     const bocca = el("path", {stroke: "#3a3340", "stroke-width": 3.6, fill: "none", "stroke-linecap": "round"}, corpo);
     const zeta = el("text", {x: 150, y: 40, fill: "#8d93a3", "font-size": 26, "font-weight": 700,
       "font-family": "-apple-system, system-ui, sans-serif", opacity: 0}, svg);
@@ -227,6 +274,7 @@
         o.tondo.setAttribute("cx", x); o.tondo.setAttribute("cy", m === "dorme" ? 100 : y);
         o.tondo.setAttribute("rx", rx * .72);
         o.tondo.setAttribute("ry", Math.max(1.4, ry * .78 * (m === "dorme" ? 1 : s.palpebre)));
+        lucciole2[i].setAttribute("cx", x - 2.6); lucciole2[i].setAttribute("cy", y + 3.4); lucciole2[i].setAttribute("opacity", (arco || m === "dorme" || s.palpebre < .6) ? 0 : .55);
         lucciole[i].setAttribute("cx", x + 2.4); lucciole[i].setAttribute("cy", y - 3.6); lucciole[i].setAttribute("opacity", (arco || m === "dorme" || s.palpebre < .6) ? 0 : .95);
         if (m === "confuso" && i === 1) o.tondo.setAttribute("ry", Math.max(1.4, ry * 1.1 * s.palpebre));
         o.arco.setAttribute("d", `M${x - 9} ${y + 4} Q${x} ${y - 9} ${x + 9} ${y + 4}`);
