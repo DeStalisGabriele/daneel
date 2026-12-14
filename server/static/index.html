@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Daneel</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--sfondo); color: var(--testo); -webkit-text-size-adjust: 100%;
-  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; overscroll-behavior: none; }
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; overscroll-behavior: none; touch-action: pan-x pan-y; }
 /* Il corpo è fisso e copre tutto lo schermo (top e bottom a 0: su iPhone dalla schermata Home l’altezza misurata
    è più corta dello schermo). Solo a tastiera aperta prende l’altezza della parte visibile (visualViewport, dal JS),
    così iOS non sposta la pagina e la barra di scrittura resta appena sopra i tasti. */
@@ -1441,5 +1441,6 @@ avviaNotifiche(); aggiornaInvia();
 carica();
 </script>
 <script src="emoji-apple.js?v=1"></script>
+<script>["gesturestart","gesturechange","gestureend"].forEach(e=>document.addEventListener(e,x=>x.preventDefault(),{passive:false}));document.addEventListener("touchmove",x=>{if(x.touches.length>1)x.preventDefault()},{passive:false});</script>
 </body>
 </html>
